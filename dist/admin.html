@@ -35,6 +35,7 @@
     <div class="tools">
       <label>Buscar<input id="stock-search" type="search" placeholder="Nombre o SKU"></label>
       <label>Disponibilidad<select id="stock-filter"><option value="all">Todas</option><option value="low">Stock bajo</option><option value="out">Agotado</option><option value="ok">Disponible</option></select></label>
+      <button class="primary" id="open-new-product" type="button">Nuevo producto</button>
       <button class="table-button" id="open-discounts" type="button">Rebajas por lote</button>
       <button class="plain" id="export-csv" type="button">Exportar inventario CSV</button>
     </div>
@@ -64,6 +65,17 @@
 <dialog id="catalog-editor" aria-labelledby="catalog-title">
   <div class="dialog-head"><h2 id="catalog-title">Editar ficha</h2><form method="dialog"><button class="close" aria-label="Cerrar ficha">×</button></form></div>
   <form id="catalog-form" class="catalog-form">
+    <fieldset id="new-product-fields" hidden disabled>
+      <legend>Identificación y stock inicial</legend>
+      <div class="field-pair">
+        <label>SKU<input name="sku" minlength="2" maxlength="40" pattern="[a-z0-9][a-z0-9\x2D]{1,39}" required placeholder="ej. collar-perla"></label>
+        <label>Categoría<select name="category" required><option value="">Seleccionar</option><option>Collares</option><option>Anillos</option><option>Aros</option><option>Pulseras</option><option>Accesorios</option></select></label>
+      </div>
+      <div class="field-pair">
+        <label>Stock inicial<input name="stock" type="number" min="0" max="9999" value="0" required></label>
+        <label>Alerta de stock bajo<input name="threshold" type="number" min="0" max="9999" value="3" required></label>
+      </div>
+    </fieldset>
     <div class="field-pair">
       <label>Precio normal (CLP)<input name="basePrice" type="number" min="1" max="10000000" required></label>
       <label>Descuento (%)<input name="discount" type="number" min="0" max="99" required></label>
@@ -77,13 +89,25 @@
     </div>
     <fieldset>
       <legend>Fotos del producto</legend>
-      <p>Usa enlaces HTTPS directos a las imágenes.</p>
-      <label>Foto principal<input type="url" name="photo1" placeholder="https://…" maxlength="1000"></label>
-      <label>Foto de detalle<input type="url" name="photo2" placeholder="https://…" maxlength="1000"></label>
-      <label>Foto en uso<input type="url" name="photo3" placeholder="https://…" maxlength="1000"></label>
+      <p>Sube imágenes JPG, PNG o WebP de hasta 4 MB cada una, o pega un enlace HTTPS directo.</p>
+      <div class="photo-slot">
+        <img id="upload-preview-1" alt="Vista previa de foto principal" hidden>
+        <label>Foto principal<input type="file" name="file1" accept="image/jpeg,image/png,image/webp"></label>
+        <label>Enlace de foto principal<input type="text" inputmode="url" name="photo1" placeholder="https://…" maxlength="1000"></label>
+      </div>
+      <div class="photo-slot">
+        <img id="upload-preview-2" alt="Vista previa de foto de detalle" hidden>
+        <label>Foto de detalle<input type="file" name="file2" accept="image/jpeg,image/png,image/webp"></label>
+        <label>Enlace de foto de detalle<input type="text" inputmode="url" name="photo2" placeholder="https://…" maxlength="1000"></label>
+      </div>
+      <div class="photo-slot">
+        <img id="upload-preview-3" alt="Vista previa de foto en uso" hidden>
+        <label>Foto en uso<input type="file" name="file3" accept="image/jpeg,image/png,image/webp"></label>
+        <label>Enlace de foto en uso<input type="text" inputmode="url" name="photo3" placeholder="https://…" maxlength="1000"></label>
+      </div>
     </fieldset>
     <p id="catalog-feedback" role="status"></p>
-    <button class="primary">Guardar ficha</button>
+    <button class="primary" id="catalog-submit">Guardar ficha</button>
   </form>
 </dialog>
 <dialog id="discount-editor" aria-labelledby="discount-title">

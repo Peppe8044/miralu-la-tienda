@@ -1,13 +1,16 @@
 const salePrice = (base,discount) => Math.max(1,Math.round(base*(100-discount)/100));
 
+const validCategories = new Set([...catalog.map(product=>product.category),'Accesorios']);
 async function catalogProducts(db) {
-  const [{results:inventory},{results:settings}] = await db.batch([
+  const [{results:inventory},{results:settings},{results:added}] = await db.batch([
     db.prepare('SELECT sku,stock,version,low_stock FROM inventory'),
-    db.prepare('SELECT * FROM catalog_settings')
+    db.prepare('SELECT * FROM catalog_settings'),
+    db.prepare('SELECT sku,category FROM catalog_products ORDER BY created_at DESC, rowid DESC')
   ]);
   const stockBySku = new Map(inventory.map(row=>[row.sku,row]));
   const settingsBySku = new Map(settings.map(row=>[row.sku,row]));
-  return catalog.map(({initialStock,wornExample,detailExample,exampleSpecs,...product})=>{
+  const created = added.map(row=>({id:row.sku,category:row.category,image:'/logo.jpg',initialStock:0,sample:false}));
+  return [...created,...catalog].map(({initialStock,wornExample,detailExample,exampleSpecs,...product})=>{
     const stock = stockBySku.get(product.id);
     const setting = settingsBySku.get(product.id);
     const basePrice = setting?.base_price ?? product.price;
@@ -16,7 +19,7 @@ async function catalogProducts(db) {
     const showExample = wornExample && !photos.some(Boolean) && !setting?.material && !setting?.measurements &&
       (!setting?.name || setting.name===product.name) && (!setting?.description || setting.description===product.description);
     return {
-      ...product, name:setting?.name || product.name, description:setting?.description || product.description,
+      ...product, sample:product.sample!==false, name:setting?.name || product.name, description:setting?.description || product.description,
       stock:stock?.stock ?? initialStock, version:stock?.version ?? 0, threshold:stock?.low_stock ?? 3,
       basePrice, discount, price:salePrice(basePrice,discount), priceVersion:setting?.version ?? 0,
       material:setting?.material || '', measurements:setting?.measurements || '',
@@ -31,22 +34,25 @@ function isWhole(value,min,max) {
 }
 
 async function adminCatalog(request,env,url) {
-  if (request.method!=='PUT' || request.headers.get('Origin')!==url.origin) {
+  const discounts = url.pathname.endsWith('/discounts');
+  const create = !discounts && request.method==='POST';
+  if ((!create && request.method!=='PUT') || request.headers.get('Origin')!==url.origin) {
     return json({message:'Solicitud no autorizada.'},403);
   }
-  if (!await getAdmin(request,env.DB)) return json({message:'Inicia sesión para administrar el catálogo.'},401);
+  const admin = await getAdmin(request,env.DB);
+  if (!admin) return json({message:'Inicia sesión para administrar el catálogo.'},401);
   const payload = await request.json().catch(()=>null);
   if (!isWhole(payload?.discount,0,99)) return json({message:'Ingresa un descuento entre 0 y 99%.'},400);
-  if (url.pathname.endsWith('/discounts')) {
+  const existing = new Set((await catalogProducts(env.DB)).map(product=>product.id));
+  if (discounts) {
     const items = payload.items;
-    if (!Array.isArray(items) || !items.length || items.length>catalog.length ||
-        items.some(item=>!catalog.some(product=>product.id===item?.sku) || !isWhole(item?.version,0,Number.MAX_SAFE_INTEGER)) ||
+    if (!Array.isArray(items) || !items.length || items.length>existing.size ||
+        items.some(item=>!existing.has(item?.sku) || !isWhole(item?.version,0,Number.MAX_SAFE_INTEGER)) ||
         new Set(items.map(item=>item.sku)).size!==items.length) {
       return json({message:'Selecciona productos válidos para la rebaja.'},400);
     }
-    const placeholders = items.map(()=>'(?,?)').join(',');
     const sql = `
-      WITH requested(sku,expected) AS (VALUES ${placeholders})
+      WITH requested(sku,expected) AS (SELECT json_extract(value,'$.sku'),json_extract(value,'$.version') FROM json_each(?))
       INSERT INTO catalog_settings(sku,discount)
       SELECT sku,? FROM requested
       WHERE NOT EXISTS (
@@ -56,19 +62,28 @@ async function adminCatalog(request,env,url) {
       )
       ON CONFLICT(sku) DO UPDATE SET discount=excluded.discount,version=catalog_settings.version+1
     `;
-    const result = await env.DB.prepare(sql).bind(...items.flatMap(item=>[item.sku,item.version]),payload.discount).run();
+    const result = await env.DB.prepare(sql).bind(JSON.stringify(items.map(({sku,version})=>({sku,version}))),payload.discount).run();
     if (result.meta.changes!==items.length) return json({message:'Cambió una ficha. Revisa los precios actualizados antes de aplicar la rebaja.'},409);
     return json({updated:items.length});
   }
-  const sku = payload.sku;
-  if (!catalog.some(product=>product.id===sku) || !isWhole(payload.basePrice,1,10000000) ||
-      !isWhole(payload.version,0,Number.MAX_SAFE_INTEGER)) {
+  const sku = typeof payload.sku==='string' ? payload.sku.trim().toLowerCase() : '';
+  if (!isWhole(payload.basePrice,1,10000000)) {
     return json({message:'El precio normal debe ser un número entero en CLP entre 1 y 10.000.000.'},400);
   }
+  if (create) {
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(sku)) return json({message:'El SKU requiere de 2 a 40 letras, números o guiones.'},400);
+    if (existing.has(sku)) return json({message:'Ya existe un producto con ese SKU.'},409);
+    if (!validCategories.has(payload.category) || !isWhole(payload.stock,0,9999) || !isWhole(payload.threshold,0,9999)) {
+      return json({message:'Revisa la categoría, el stock inicial y el mínimo de stock.'},400);
+    }
+  } else if (!existing.has(sku) || !isWhole(payload.version,0,Number.MAX_SAFE_INTEGER)) {
+    return json({message:'Producto o versión no válida.'},400);
+  }
   const textFields = {name:80,description:750,material:160,measurements:160};
-  if (Object.entries(textFields).some(([key,max])=>typeof payload[key]!=='string' || payload[key].trim().length>max) ||
+  if (typeof payload.name!=='string' || !payload.name.trim() || Object.entries(textFields).some(([key,max])=>typeof payload[key]!=='string' || payload[key].trim().length>max) ||
       !Array.isArray(payload.photos) || payload.photos.length>3 || payload.photos.some(photo=>{
         if (photo==='') return false;
+        if (typeof photo==='string' && photoPath.test(photo)) return false;
         if (typeof photo!=='string' || photo.length>1000) return true;
         try {
           const link = new URL(photo);
@@ -77,6 +92,23 @@ async function adminCatalog(request,env,url) {
       })) return json({message:'Revisa los datos de la ficha y usa enlaces HTTPS directos para las fotos.'},400);
 
   const values = [payload.basePrice,payload.discount,...Object.keys(textFields).map(key=>payload[key].trim()),JSON.stringify(payload.photos)];
+  if (create) {
+    try {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO catalog_products(sku,category) VALUES (?,?)').bind(sku,payload.category),
+        env.DB.prepare('INSERT INTO catalog_settings(sku,base_price,discount,name,description,material,measurements,images) VALUES (?,?,?,?,?,?,?,?)').bind(sku,...values),
+        env.DB.prepare('INSERT INTO inventory(sku,stock,low_stock) VALUES (?,?,?)').bind(sku,payload.stock,payload.threshold),
+        env.DB.prepare('INSERT INTO inventory_movements(sku,old_stock,new_stock,old_threshold,new_threshold,reason,actor) VALUES (?,0,?,3,?,?,?)')
+          .bind(sku,payload.stock,payload.threshold,'Alta de producto',admin.username)
+      ]);
+    } catch(error) {
+      if (await env.DB.prepare('SELECT sku FROM catalog_products WHERE sku=?').bind(sku).first()) {
+        return json({message:'Ya existe un producto con ese SKU.'},409);
+      }
+      throw error;
+    }
+    return json({sku},201);
+  }
   const statement = payload.version===0
     ? env.DB.prepare('INSERT INTO catalog_settings(sku,base_price,discount,name,description,material,measurements,images) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(sku) DO NOTHING').bind(sku,...values)
     : env.DB.prepare('UPDATE catalog_settings SET base_price=?,discount=?,name=?,description=?,material=?,measurements=?,images=?,version=version+1 WHERE sku=? AND version=?').bind(...values,sku,payload.version);

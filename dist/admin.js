@@ -202,32 +202,84 @@ function renderPricePreview() {
   el('catalog-preview').textContent = Number.isInteger(base) && base>0 && Number.isInteger(discount) && discount>=0 && discount<=99
     ? 'Precio vigente: '+money.format(priceAfterDiscount(base,discount)) : '';
 }
-el('stock-rows').addEventListener('click',event=>{
-  const sku = event.target.closest('[data-edit]')?.dataset.edit;
-  if (!sku) return;
-  editing = products.find(product=>product.id===sku);
-  el('catalog-title').textContent = 'Editar '+editing.name;
-  for(const field of ['name','description','material','measurements','basePrice','discount']) {
-    productForm.elements.namedItem(field).value = editing[field];
+const previewUrls = new Map();
+function updatePhotoPreview(i) {
+  const preview = el('upload-preview-'+i);
+  if (previewUrls.has(i)) {
+    URL.revokeObjectURL(previewUrls.get(i));
+    previewUrls.delete(i);
   }
-  for(let i=0;i<3;i++) productForm.elements['photo'+(i+1)].value = editing.photos[i] || '';
+  const file = productForm.elements['file'+i].files[0];
+  let source = productForm.elements['photo'+i].value.trim();
+  if (file) {
+    source = URL.createObjectURL(file);
+    previewUrls.set(i,source);
+  } else if (!/^https:\/\/|^\/media\//.test(source)) {
+    source = '';
+  }
+  preview.hidden = !source;
+  if (source) preview.src = source;
+  else preview.removeAttribute('src');
+}
+
+function openProductEditor(product) {
+  editing = product;
+  productForm.reset();
+  const create = !product;
+  const fields = el('new-product-fields');
+  fields.hidden = !create;
+  fields.disabled = !create;
+  el('catalog-title').textContent = create ? 'Nuevo producto' : 'Editar '+product.name;
+  el('catalog-submit').textContent = create ? 'Guardar y publicar' : 'Guardar ficha';
+  if (product) {
+    for(const field of ['name','description','material','measurements','basePrice','discount']) {
+      productForm.elements.namedItem(field).value = product[field];
+    }
+  } else {
+    productForm.elements.discount.value = 0;
+  }
+  for(let i=1;i<=3;i++) {
+    productForm.elements['photo'+i].value = product?.photos[i-1] || '';
+    updatePhotoPreview(i);
+  }
   el('catalog-feedback').textContent = '';
   renderPricePreview();
   el('catalog-editor').showModal();
+}
+
+el('open-new-product').addEventListener('click',()=>openProductEditor(null));
+el('stock-rows').addEventListener('click',event=>{
+  const sku = event.target.closest('[data-edit]')?.dataset.edit;
+  if (sku) openProductEditor(products.find(product=>product.id===sku));
+});
+for (let i=1;i<=3;i++) {
+  productForm.elements['photo'+i].addEventListener('change',()=>updatePhotoPreview(i));
+  productForm.elements['file'+i].addEventListener('change',()=>updatePhotoPreview(i));
+}
+el('catalog-editor').addEventListener('close',()=>{
+  for (const url of previewUrls.values()) URL.revokeObjectURL(url);
+  previewUrls.clear();
+});
+productForm.elements.name.addEventListener('change',()=>{
+  const sku = productForm.elements.sku;
+  if (!editing && !sku.value) {
+    sku.value = productForm.elements.name.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
+  }
 });
 productForm.addEventListener('input',renderPricePreview);
 
-async function saveCatalogChange(form,dialog,feedback,endpoint,body,message) {
+async function saveCatalogChange(form,dialog,feedback,endpoint,body,message,method='PUT') {
   const submit = form.querySelector('button');
   submit.disabled = true;
   feedback.textContent = '';
   try {
-    await api(endpoint,'PUT',body);
+    await api(endpoint,method,typeof body==='function' ? await body() : body);
     dialog.close();
     await loadInventory();
     el('admin-status').textContent = message;
   } catch (error) {
-    if (error.status===409 || error.status===401) {
+    if (error.status===401 || (error.status===409 && method==='PUT')) {
       dialog.close();
       await start().catch(showError);
       showError(error);
@@ -238,16 +290,47 @@ async function saveCatalogChange(form,dialog,feedback,endpoint,body,message) {
     submit.disabled = false;
   }
 }
+async function catalogPayload(fields,product) {
+  const body = {
+    sku:product?.id || fields.sku.value,
+    version:product?.priceVersion ?? 0,
+    basePrice:fields.basePrice.valueAsNumber,
+    discount:fields.discount.valueAsNumber,
+    photos:[]
+  };
+  if (!product) {
+    body.category = fields.category.value;
+    body.stock = fields.stock.valueAsNumber;
+    body.threshold = fields.threshold.valueAsNumber;
+  }
+  for(const field of ['name','description','material','measurements']) body[field] = fields.namedItem(field).value;
+  if (!body.name.trim()) throw new Error('Escribe el nombre del producto.');
+  for(let i=1;i<=3;i++) {
+    const input = fields['file'+i];
+    const link = fields['photo'+i];
+    const file = input.files[0];
+    if (file) {
+      if (file.size>4*1024*1024) throw new Error('Cada foto debe pesar hasta 4 MB.');
+      el('catalog-feedback').textContent = 'Subiendo foto '+i+'…';
+      const response = await fetch('/api/admin/photos',{method:'POST',body:file});
+      const data = await response.json();
+      if (!response.ok) throw Object.assign(new Error(data.message),{status:response.status});
+      link.value = data.url;
+      input.value = '';
+      updatePhotoPreview(i);
+    }
+    body.photos.push(link.value.trim());
+  }
+  while (body.photos.at(-1)==='') body.photos.pop();
+  return body;
+}
+
 productForm.addEventListener('submit',event=>{
   event.preventDefault();
-  const fields = productForm.elements;
-  const body = {sku:editing.id,version:editing.priceVersion,
-    basePrice:fields.basePrice.valueAsNumber,discount:fields.discount.valueAsNumber,
-    photos:[fields.photo1,fields.photo2,fields.photo3].map(input=>input.value.trim())
-  };
-  while (body.photos.at(-1)==='') body.photos.pop();
-  for(const field of ['name','description','material','measurements']) body[field] = fields.namedItem(field).value;
-  return saveCatalogChange(productForm,el('catalog-editor'),el('catalog-feedback'),'catalog',body,'Ficha y precio actualizados.');
+  const product = editing;
+  return saveCatalogChange(productForm,el('catalog-editor'),el('catalog-feedback'),'catalog',
+    ()=>catalogPayload(productForm.elements,product),
+    product ? 'Ficha y precio actualizados.' : 'Producto publicado en la tienda.',product ? 'PUT' : 'POST');
 });
 
 function updateDiscountPreview() {

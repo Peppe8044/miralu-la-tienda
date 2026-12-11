@@ -5,7 +5,7 @@ let categories = ['Todo'];
 const currency = new Intl.NumberFormat('es-CL', {style:'currency', currency:'CLP'});
 const byId = id => document.getElementById(id);
 const apiUrl = path => window.miraluApiOrigin ? new URL(path,window.miraluApiOrigin).href : path;
-const productAsset = path => window.miraluApiOrigin && path.startsWith('/') ? '.'+path : path;
+const productAsset = path => path.startsWith('/media/') ? apiUrl(path) : window.miraluApiOrigin && path.startsWith('/') ? '.'+path : path;
 const search = byId('search');
 const detail = byId('detail');
 const bag = byId('bag');
@@ -50,7 +50,7 @@ function renderCatalog() {
       </button>
       <button type="button" class="product-view" data-detail="${product.id}" aria-label="Ver ficha de ${escapeHtml(product.name)}">Ver</button>
       <div class="product-info">
-        <div><p class="product-category">${product.category}</p><h3><button type="button" class="name" data-detail="${product.id}">${escapeHtml(product.name)}</button></h3>
+        <div><p class="product-category">${product.category}${product.sample ? ' · Muestra' : ''}</p><h3><button type="button" class="name" data-detail="${product.id}">${escapeHtml(product.name)}</button></h3>
         <p class="product-price">${priceLabel(product)}</p></div>
         <button type="button" class="add" data-add="${product.id}" ${product.stock ? '' : 'disabled'} aria-label="Agregar ${escapeHtml(product.name)} al carrito">${product.stock ? '+' : 'Agotado'}</button>
       </div>
@@ -209,6 +209,7 @@ async function refreshCatalog() {
   const response = await fetch(apiUrl('/api/catalog'));
   if (!response.ok) throw new Error('No pudimos cargar el catálogo.');
   catalog = await response.json();
+  byId('collection-note').textContent = catalog.some(product=>product.sample) ? 'Precios en CLP · Las fichas marcadas como muestra son ilustrativas.' : 'Precios en CLP';
   categories = ['Todo', ...new Set(catalog.map(product => product.category))];
   byId('filters').innerHTML = categories.map(category =>
     `<button type="button" data-category="${category}" aria-pressed="false">${category}</button>`

@@ -35,14 +35,14 @@ function chatbotReply(message) {
   const question = normalize(message);
   const matched = catalog.find(product=>question.includes(normalize(product.name)));
   if (matched) {
-    return `${matched.name} · ${currency.format(matched.price)}. ${matched.stock ? 'Disponible en el catálogo de muestra.' : 'Agotado.'}`;
+    return `${matched.name} · ${currency.format(matched.price)}. ${matched.stock ? (matched.sample ? 'Disponible en el catálogo de muestra.' : 'Disponible.') : 'Agotado.'}`;
   }
   if (/envio|despacho|retiro/.test(question)) return 'Las opciones de despacho están por confirmar. Puedes consultar directamente por Instagram.';
   if (/pago|compra|carrito|pedido/.test(question)) return 'Agrega tus favoritos al carrito y selecciona Revisar compra para validar el stock y el subtotal. El pago está pendiente de configuración.';
   const category = categories.find(name=>name!=='Todo' && question.includes(normalize(name)));
   if (category || /producto|accesorio|stock|disponib|catalogo/.test(question)) {
     const available = catalog.filter(product=>product.stock && (!category || category===product.category));
-    return available.length ? 'Disponibles en la muestra: ' + available.map(product=>product.name).join(', ') + '.' : 'No encuentro productos disponibles para esa consulta.';
+    return available.length ? 'Disponibles: ' + available.map(product=>product.name+(product.sample ? ' (muestra)' : '')).join(', ') + '.' : 'No encuentro productos disponibles para esa consulta.';
   }
   return 'Puedo ayudarte con productos, stock, carrito y envíos. Si buscas otra cosa, escríbenos por Instagram.';
 }

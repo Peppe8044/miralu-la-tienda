@@ -10,5 +10,6 @@ await mkdir('dist/server', {recursive:true});
 const catalog = (await readFile('dist/catalog.mjs','utf8')).replace('export const','const');
 const auth = await readFile('auth.mjs','utf8');
 const pricing = await readFile('pricing.mjs','utf8');
+const media = await readFile('product-photos.mjs','utf8');
 const worker = (await readFile('worker.mjs','utf8')).replace(/^import .+;\n/gm,'');
-await writeFile('dist/server/index.js', 'const assets = ' + JSON.stringify(assets) + ';\n' + catalog + '\n' + auth + '\n' + pricing + '\n' + worker);
+await writeFile('dist/server/index.js', 'const assets = ' + JSON.stringify(assets) + ';\n' + catalog + '\n' + auth + '\n' + pricing + '\n' + media + '\n' + worker);

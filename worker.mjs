@@ -38,6 +38,9 @@ export default {
       return response;
     };
     try {
+      const media = path.match(photoPath);
+      if (media) return await servePhoto(request,env,media[1]);
+      if (path==='/api/admin/photos') return await adminPhoto(request,env,url);
       if (cors && request.method==='OPTIONS') {
         return withCors(new Response(null,{status:204,headers:{
           'Access-Control-Allow-Methods':path==='/api/catalog' ? 'GET, OPTIONS' : 'POST, OPTIONS',
