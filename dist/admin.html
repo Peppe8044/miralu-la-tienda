@@ -22,9 +22,11 @@
     <form id="login" hidden>
       <label>Usuario<input name="username" autocomplete="username" minlength="3" maxlength="40" required></label>
       <label>Contraseña<input type="password" name="password" autocomplete="current-password" minlength="15" maxlength="128" required></label>
+      <label id="confirm-password" hidden>Repite la contraseña<input type="password" name="passwordConfirmation" autocomplete="new-password" minlength="15" maxlength="128" disabled></label>
       <button class="primary" id="login-button">Entrar</button>
     </form>
     <a id="verify-owner" href="/signin-with-chatgpt?return_to=/admin" hidden>Verificar cuenta propietaria con ChatGPT</a>
+    <p class="access-options"><a id="recover-link" href="/admin?recover=1" hidden>Restablecer acceso</a><a id="return-login" href="/admin" hidden>Volver al ingreso</a></p>
     <p id="login-status" role="status"></p>
   </section>
   <section id="dashboard" hidden>

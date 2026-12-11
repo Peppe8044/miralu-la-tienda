@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 let products = [];
 let history = [];
 let selected;
-let setup = false;
+let authMode = 'login';
 const money = new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'});
 const statusClass = product => product.stock === 0 ? 'out' : product.stock <= product.threshold ? 'low' : 'ok';
 const statusText = {out:'Agotado',low:'Stock bajo',ok:'Disponible'};
@@ -76,21 +76,37 @@ async function loadInventory() {
 }
 async function start() {
   const session = await api('session');
-  const access = el('access');
-  access.hidden = session.admin;
-  el('dashboard').hidden = !session.admin;
-  if (session.admin) {
+  const recovery = session.configured && new URLSearchParams(location.search).get('recover')==='1';
+  const signedIn = session.admin && !recovery;
+  el('access').hidden = signedIn;
+  el('dashboard').hidden = !signedIn;
+  if (signedIn) {
     await loadInventory();
     return;
   }
-  setup = session.setup;
-  el('login').hidden = !setup && !session.configured;
-  el('verify-owner').hidden = setup || session.configured;
-  el('auth-title').textContent = setup ? 'Crea tu acceso' : 'Inventario';
-  el('auth-description').textContent = setup ? 'Elige un usuario y una contraseña de al menos 15 caracteres.'
-    : session.configured ? 'Ingresa con tu cuenta de Miralú.' : 'Primero verifica la cuenta propietaria para crear el acceso.';
-  el('login-button').textContent = setup ? 'Crear cuenta' : 'Entrar';
-  el('login').elements.password.autocomplete = setup ? 'new-password' : 'current-password';
+  authMode = recovery ? 'recover' : session.setup ? 'setup' : 'login';
+  const canRecover = recovery && session.recover;
+  const canLogin = session.configured && !recovery;
+  const canSetup = authMode==='setup';
+  const form = el('login');
+  form.hidden = !canLogin && !canSetup && !canRecover;
+  const verify = el('verify-owner');
+  verify.hidden = !(!session.configured && !canSetup) && !(recovery && !canRecover);
+  verify.href = '/signin-with-chatgpt?return_to='+encodeURIComponent(recovery ? '/admin?recover=1' : '/admin');
+  el('recover-link').hidden = !canLogin;
+  el('return-login').hidden = !recovery;
+  el('auth-title').textContent = recovery ? 'Restablecer acceso' : canSetup ? 'Crea tu acceso' : 'Inventario';
+  const descriptions = {
+    recover:canRecover ? 'Elige un usuario y una contraseña nueva de al menos 15 caracteres. Se cerrarán las sesiones anteriores.' : 'Verifica tu cuenta propietaria con ChatGPT para restablecer el acceso.',
+    setup:'Elige un usuario y una contraseña de al menos 15 caracteres.',
+    login:session.configured ? 'Ingresa con tu cuenta de Miralú.' : 'Primero verifica la cuenta propietaria para crear el acceso.'
+  };
+  el('auth-description').textContent = descriptions[authMode];
+  el('login-button').textContent = recovery ? 'Guardar acceso nuevo' : canSetup ? 'Crear cuenta' : 'Entrar';
+  form.elements.password.autocomplete = authMode==='login' ? 'current-password' : 'new-password';
+  el('confirm-password').hidden = !canRecover;
+  form.elements.passwordConfirmation.disabled = !canRecover;
+  form.elements.passwordConfirmation.required = canRecover;
 }
 const showError = error => {
   el(el('dashboard').hidden ? 'login-status' : 'admin-status').textContent = error.message;
@@ -102,11 +118,21 @@ el('login').addEventListener('submit',async event=>{
   button.disabled = true;
   el('login-status').textContent = '';
   try {
-    await api(setup ? 'setup' : 'login','POST',{
-      username:form.elements.username.value,password:form.elements.password.value
-    });
+    const mode = authMode;
+    const username = form.elements.username.value;
+    const password = form.elements.password.value;
+    if (mode==='recover' && form.elements.passwordConfirmation.value!==password) {
+      throw new Error('Las contraseñas no coinciden.');
+    }
+    await api(mode,'POST',{username,password});
     form.reset();
+    if (mode==='recover') window.history.replaceState(null,'','/admin');
     await start();
+    if (mode==='recover') {
+      form.elements.username.value = username;
+      form.elements.password.focus();
+      el('login-status').textContent = 'Acceso actualizado. Ingresa con tus nuevas credenciales.';
+    }
   } catch(error) { showError(error); }
   finally { button.disabled = false; }
 });

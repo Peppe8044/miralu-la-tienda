@@ -41,9 +41,10 @@ async function adminAuth(request, env, url) {
   const db = env.DB;
   if (path === '/api/admin/session' && request.method === 'GET') {
     const account = await db.prepare('SELECT username FROM inventory_admin WHERE id=1').first();
-    return json({admin:Boolean(await getAdmin(request,db)),setup:!account && isOwner(request,env),configured:Boolean(account)});
+    const owner = isOwner(request,env);
+    return json({admin:Boolean(await getAdmin(request,db)),setup:!account && owner,configured:Boolean(account),recover:Boolean(account) && owner});
   }
-  if (!['/api/admin/setup','/api/admin/login','/api/admin/logout'].includes(path)) return null;
+  if (!['/api/admin/setup','/api/admin/login','/api/admin/logout','/api/admin/recover'].includes(path)) return null;
   if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) {
     return json({message:'Solicitud no autorizada.'},403);
   }
@@ -52,20 +53,36 @@ async function adminAuth(request, env, url) {
     if (token) await db.prepare('DELETE FROM inventory_sessions WHERE token_hash=?').bind(await digest(token)).run();
     return json({},200,{'Set-Cookie':cookieValue('',0)});
   }
+  const setup = path.endsWith('/setup');
+  const recovery = path.endsWith('/recover');
+  if ((setup || recovery) && !isOwner(request,env)) {
+    return json({message:'Verifica tu cuenta propietaria con ChatGPT.'},403);
+  }
   if (!env.MIRALU_PASSWORD_PEPPER) return json({message:'Acceso administrativo no disponible.'},503);
   const body = await request.json().catch(()=>null);
   const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : '';
   const password = typeof body?.password === 'string' ? body.password : '';
   if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username) || password.length < 15 || password.length > 128) {
-    return json({message:path.endsWith('/setup') ? 'Usa un usuario de 3 a 40 caracteres y una clave de 15 a 128 caracteres.' : 'Usuario o contraseña incorrectos.'},400);
+    return json({message:setup || recovery ? 'Usa un usuario de 3 a 40 caracteres y una clave de 15 a 128 caracteres.' : 'Usuario o contraseña incorrectos.'},400);
   }
   const now = Math.floor(Date.now()/1000);
-  if (path.endsWith('/setup')) {
-    if (!isOwner(request,env)) return json({message:'Verifica tu cuenta de propietaria o propietario.'},403);
-    if (await db.prepare('SELECT id FROM inventory_admin WHERE id=1').first()) return json({message:'Ya existe una cuenta.'},409);
+  let verifiedHash;
+  if (setup || recovery) {
+    if (setup && await db.prepare('SELECT id FROM inventory_admin WHERE id=1').first()) {
+      return json({message:'Ya existe una cuenta.'},409);
+    }
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
-    const hash = await passwordHash(password,salt,env.MIRALU_PASSWORD_PEPPER);
-    const result = await db.prepare('INSERT INTO inventory_admin VALUES (1,?,?,?) ON CONFLICT(id) DO NOTHING').bind(username,salt,hash).run();
+    verifiedHash = await passwordHash(password,salt,env.MIRALU_PASSWORD_PEPPER);
+    if (recovery) {
+      const [updated] = await db.batch([
+        db.prepare('UPDATE inventory_admin SET username=?,salt=?,password_hash=? WHERE id=1').bind(username,salt,verifiedHash),
+        db.prepare('DELETE FROM inventory_sessions WHERE EXISTS (SELECT 1 FROM inventory_admin WHERE id=1 AND password_hash=?)').bind(verifiedHash),
+        db.prepare('DELETE FROM inventory_login_limits WHERE EXISTS (SELECT 1 FROM inventory_admin WHERE id=1 AND password_hash=?)').bind(verifiedHash)
+      ]);
+      if (!updated.meta.changes) return json({message:'Primero crea una cuenta de administración.'},409);
+      return json({},200,{'Set-Cookie':cookieValue('',0)});
+    }
+    const result = await db.prepare('INSERT INTO inventory_admin VALUES (1,?,?,?) ON CONFLICT(id) DO NOTHING').bind(username,salt,verifiedHash).run();
     if (!result.meta.changes) return json({message:'Ya existe una cuenta.'},409);
   } else {
     const window = Math.floor(now/900);
@@ -82,11 +99,14 @@ async function adminAuth(request, env, url) {
     if (!account || !equivalent(account.password_hash,attempted) || username !== account.username) {
       return json({message:'Usuario o contraseña incorrectos.'},401);
     }
+    verifiedHash = account.password_hash;
   }
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
-  await db.batch([
+  const [,created] = await db.batch([
     db.prepare('DELETE FROM inventory_sessions WHERE expires_at<=?').bind(now),
-    db.prepare('INSERT INTO inventory_sessions VALUES (?,?)').bind(await digest(token),now+sessionSeconds)
+    db.prepare('INSERT INTO inventory_sessions(token_hash,expires_at) SELECT ?,? FROM inventory_admin WHERE id=1 AND password_hash=?')
+      .bind(await digest(token),now+sessionSeconds,verifiedHash)
   ]);
+  if (!created.meta.changes) return json({message:'Las credenciales cambiaron. Inicia sesión de nuevo.'},409);
   return json({},200,{'Set-Cookie':cookieValue(token,sessionSeconds)});
 }
