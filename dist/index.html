@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explora collares, anillos, aros y pulseras de Miralú, L’Atelier des Couleurs.">
+<title>Miralú | L’Atelier des Couleurs</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="/logo.jpg">
+<script defer src="/shop.js"></script>
+<script defer src="/extras.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#inicio"><img src="/logo.jpg" alt="" width="54" height="54"><span>Miralú<small>L’Atelier des Couleurs</small></span></a>
+  <nav aria-label="Navegación principal"><a href="#coleccion">Colección</a><a href="#coleccion" data-category="Collares">Collares</a><a href="#coleccion" data-category="Anillos">Anillos</a><a href="#coleccion" data-category="Aros">Aros</a><a href="#instagram">En Instagram</a></nav>
+  <button class="bag-button" id="open-bag" type="button"><span class="bag-icon" aria-hidden="true"></span> Carrito <span id="count" aria-live="polite">0</span></button>
+</header>
+<main id="inicio">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow">JOYAS Y ACCESORIOS</p>
+      <h1 id="hero-title">Encuentra<br>tu propio <em>color.</em></h1>
+      <p>Collares, aros y pulseras de Miralú.</p>
+      <a class="primary" href="#coleccion">Ver accesorios</a>
+    </div>
+    <figure class="atelier-photos" aria-label="Accesorios publicados por Miralú en Instagram">
+      <a class="atelier-main" href="https://www.instagram.com/p/DguSba0IaOS/"><img src="/atelier-pulseras.webp" alt="Pulseras de cuentas con dijes de corazón" fetchpriority="high" width="331" height="494"></a>
+      <a class="atelier-detail" href="https://www.instagram.com/p/DguS7aKoq4t/"><img src="/atelier-collar.webp" alt="Collar con mariposa del Instagram de Miralú" width="281" height="243"></a>
+      <figcaption><a href="https://www.instagram.com/miralu.design/">Fotos de @miralu.design</a></figcaption>
+    </figure>
+  </section>
+  <section class="collection" id="coleccion" aria-labelledby="collection-title">
+    <div class="collection-top">
+      <div><h2 id="collection-title">Accesorios</h2><p>Catálogo de muestra · Imágenes ilustrativas · Precios en CLP</p></div>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Buscar productos" placeholder="Buscar accesorios"></label>
+    </div>
+    <div class="filters" id="filters" aria-label="Filtrar por categoría"></div>
+    <p class="sr" id="results" role="status"></p>
+    <div class="grid" id="products"></div>
+  </section>
+  <section class="instagram-gallery" id="instagram" aria-labelledby="instagram-title">
+    <div class="instagram-heading">
+      <div><h2 id="instagram-title">Piezas de Miralú</h2><p>Consulta modelos, precios y disponibilidad en la publicación original.</p></div>
+      <a href="https://www.instagram.com/miralu.design/">@miralu.design</a>
+    </div>
+    <div class="instagram-grid">
+      <a href="https://www.instagram.com/p/DguSF-Boang/" aria-label="Ver los collares de Miralú en Instagram">
+        <img src="/instagram-collares.webp" width="585" height="640" loading="lazy" alt="Publicación de Miralú con seis modelos de collares numerados">
+        <span>Collares</span>
+      </a>
+      <a href="https://www.instagram.com/p/DguRmwrIc6i/" aria-label="Ver los aros de Miralú en Instagram">
+        <img src="/instagram-aros.webp" width="585" height="640" loading="lazy" alt="Publicación de Miralú con seis modelos de aros numerados">
+        <span>Aros</span>
+      </a>
+      <a href="https://www.instagram.com/p/DguSba0IaOS/" aria-label="Ver las pulseras de Miralú en Instagram">
+        <img src="/instagram-pulseras.webp" width="585" height="640" loading="lazy" alt="Publicación de Miralú con seis pulseras de cuentas y dijes de corazón">
+        <span>Pulseras</span>
+      </a>
+    </div>
+  </section>
+</main>
+<footer><span class="brand">Miralú</span><a href="https://www.instagram.com/miralu.design/">@miralu.design</a><a href="/admin" class="admin-link">Administración</a></footer>
+<dialog id="detail" aria-labelledby="detail-title"></dialog>
+<dialog id="bag" class="drawer" aria-labelledby="bag-title">
+  <div class="dialog-head"><h2 id="bag-title">Tu carrito</h2><form method="dialog"><button class="close" aria-label="Cerrar carrito">×</button></form></div>
+  <div id="bag-items"></div>
+  <div id="bag-total"></div>
+  <button type="button" class="primary" id="review-order" hidden>Revisar compra</button>
+  <div id="order-review" aria-live="polite"></div>
+</dialog>
+<button type="button" class="primary chat-launch" id="open-chat">Chat con Miralú</button>
+<dialog id="chat" aria-labelledby="chat-title">
+  <div class="dialog-head"><h2 id="chat-title">Chat con Miralú</h2><form method="dialog"><button class="close" aria-label="Cerrar chat">×</button></form></div>
+  <div id="messages" class="messages" role="log" aria-live="polite"><p>¡Hola! Puedo ayudarte a buscar accesorios, revisar stock y entender el carrito.</p></div>
+  <div class="chat-options"><button type="button" data-question="¿Qué productos tienen?">Productos</button><button type="button" data-question="¿Cómo funciona el carrito?">Compras</button><button type="button" data-question="¿Cómo hacen los envíos?">Envíos</button></div>
+  <form id="chat-form"><input id="chat-input" aria-label="Tu mensaje" placeholder="Escribe tu pregunta" required maxlength="200"><button class="primary">Enviar</button></form>
+  <a class="contact" href="https://www.instagram.com/miralu.design/">Contactar por Instagram</a>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

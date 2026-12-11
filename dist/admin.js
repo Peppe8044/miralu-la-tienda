@@ -1,0 +1,283 @@
+'use strict';
+
+const el = id => document.getElementById(id);
+let products = [];
+let history = [];
+let selected;
+let setup = false;
+const money = new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'});
+const statusClass = product => product.stock === 0 ? 'out' : product.stock <= product.threshold ? 'low' : 'ok';
+const statusText = {out:'Agotado',low:'Stock bajo',ok:'Disponible'};
+const dateFormat = new Intl.DateTimeFormat('es-CL',{dateStyle:'short',timeStyle:'short',timeZone:'America/Santiago'});
+
+async function api(path, method = 'GET', value) {
+  const response = await fetch('/api/admin/'+path,{
+    method,headers:value ? {'Content-Type':'application/json'} : undefined,
+    body:value ? JSON.stringify(value) : undefined
+  });
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(new Error(data.message),{status:response.status});
+  return data;
+}
+function cell(row,value) {
+  const td = row.insertCell();
+  td.textContent = value;
+  return td;
+}
+function render() {
+  const metrics = [
+    ['Productos',products.length],
+    ['Unidades',products.reduce((total,item)=>total+item.stock,0)],
+    ['Stock bajo',products.filter(item=>statusClass(item)==='low').length],
+    ['Agotados',products.filter(item=>item.stock===0).length]
+  ];
+  el('metrics').innerHTML = metrics.map(([label,value])=>`<div class="metric"><b>${value}</b><span>${label}</span></div>`).join('');
+  const query = el('stock-search').value.trim().toLowerCase();
+  const filter = el('stock-filter').value;
+  const list = products.filter(item=>`${item.id} ${item.name}`.toLowerCase().includes(query) &&
+    (filter==='all' || statusClass(item)===filter));
+  const stock = el('stock-rows');
+  stock.replaceChildren();
+  for (const item of list) {
+    const row = stock.insertRow();
+    const state = statusClass(item);
+    for (const field of [item.name,item.id,money.format(item.basePrice),item.discount ? item.discount+'%' : '—',money.format(item.price),item.stock,item.threshold]) cell(row,field);
+    cell(row,statusText[state]).className = 'stock-label '+state;
+    const action = document.createElement('button');
+    action.className = 'table-button';
+    action.dataset.sku = item.id;
+    action.textContent = 'Ajustar';
+    action.setAttribute('aria-label','Ajustar '+item.name);
+    const edit = document.createElement('button');
+    edit.className = 'table-button';
+    edit.dataset.edit = item.id;
+    edit.textContent = 'Editar ficha';
+    edit.setAttribute('aria-label','Editar ficha de '+item.name);
+    const actions = row.insertCell();
+    actions.className = 'row-actions';
+    actions.append(action,edit);
+  }
+  if (!list.length) cell(stock.insertRow(),'Sin productos para este filtro.').colSpan = 9;
+
+  const movements = el('movement-rows');
+  movements.replaceChildren();
+  for (const entry of history) {
+    const row = movements.insertRow();
+    const time = new Date(entry.created_at.replace(' ','T')+'Z');
+    for (const value of [dateFormat.format(time),entry.sku,`${entry.old_stock} → ${entry.new_stock}`,`${entry.old_threshold} → ${entry.new_threshold}`,entry.reason,entry.actor]) cell(row,value);
+  }
+  if (!history.length) cell(movements.insertRow(),'Aún no hay movimientos.').colSpan = 6;
+}
+async function loadInventory() {
+  const data = await api('inventory');
+  products = data.products;
+  history = data.history;
+  render();
+}
+async function start() {
+  const session = await api('session');
+  const access = el('access');
+  access.hidden = session.admin;
+  el('dashboard').hidden = !session.admin;
+  if (session.admin) {
+    await loadInventory();
+    return;
+  }
+  setup = session.setup;
+  el('login').hidden = !setup && !session.configured;
+  el('verify-owner').hidden = setup || session.configured;
+  el('auth-title').textContent = setup ? 'Crea tu acceso' : 'Inventario';
+  el('auth-description').textContent = setup ? 'Elige un usuario y una contraseña de al menos 15 caracteres.'
+    : session.configured ? 'Ingresa con tu cuenta de Miralú.' : 'Primero verifica la cuenta propietaria para crear el acceso.';
+  el('login-button').textContent = setup ? 'Crear cuenta' : 'Entrar';
+  el('login').elements.password.autocomplete = setup ? 'new-password' : 'current-password';
+}
+const showError = error => {
+  el(el('dashboard').hidden ? 'login-status' : 'admin-status').textContent = error.message;
+};
+el('login').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = el('login-button');
+  button.disabled = true;
+  el('login-status').textContent = '';
+  try {
+    await api(setup ? 'setup' : 'login','POST',{
+      username:form.elements.username.value,password:form.elements.password.value
+    });
+    form.reset();
+    await start();
+  } catch(error) { showError(error); }
+  finally { button.disabled = false; }
+});
+el('logout').addEventListener('click',async ()=>{
+  try { await api('logout','POST',{}); await start(); }
+  catch(error) { showError(error); }
+});
+el('stock-search').addEventListener('input',render);
+el('stock-filter').addEventListener('change',render);
+el('stock-rows').addEventListener('click',event=>{
+  const sku = event.target.closest('[data-sku]')?.dataset.sku;
+  if (!sku) return;
+  selected = products.find(product=>product.id===sku);
+  el('adjust-form').reset();
+  el('adjust-title').textContent = selected.name;
+  el('adjust-threshold').value = selected.threshold;
+  el('adjust-status').textContent = `Stock actual: ${selected.stock} unidades.`;
+  el('adjust').showModal();
+});
+el('adjust-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button');
+  const quantity = el('adjust-quantity').valueAsNumber;
+  const type = el('adjust-type').value;
+  const stock = type==='set' ? quantity : selected.stock + (type==='add' ? quantity : -quantity);
+  button.disabled = true;
+  try {
+    await api('inventory','PUT',{
+      sku:selected.id,version:selected.version,stock,threshold:el('adjust-threshold').valueAsNumber,
+      reason:el('adjust-reason').value
+    });
+    el('adjust').close();
+    await loadInventory();
+    el('admin-status').textContent = 'Movimiento guardado.';
+  } catch(error) {
+    if (error.status===409 || error.status===401) {
+      el('adjust').close();
+      await start().catch(showError);
+      showError(error);
+    } else {
+      el(el('adjust').open ? 'adjust-status' : 'admin-status').textContent = error.message;
+    }
+  } finally { button.disabled = false; }
+});
+el('export-csv').addEventListener('click',()=>{
+  const rows = [['SKU','Producto','Categoría','Precio normal CLP','Descuento %','Precio vigente CLP','Stock','Mínimo','Estado','Material','Medidas'],
+    ...products.map(item=>[item.id,item.name,item.category,item.basePrice,item.discount,item.price,item.stock,item.threshold,statusText[statusClass(item)],item.material,item.measurements])];
+  const content = rows.map(row=>row.map(value=>'"'+String(value).replace(/^[=+@\-]/,character=>"'"+character).replaceAll('"','""')+'"').join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'miralu-inventario.csv';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+start().catch(showError);
+
+const productForm = el('catalog-form');
+const discountsForm = el('discount-form');
+const discountRows = el('discount-products');
+let editing;
+const priceAfterDiscount = (base,discount)=>Math.max(1,Math.round(base*(100-discount)/100));
+
+function renderPricePreview() {
+  const base = productForm.elements.basePrice.valueAsNumber;
+  const discount = productForm.elements.discount.valueAsNumber;
+  el('catalog-preview').textContent = Number.isInteger(base) && base>0 && Number.isInteger(discount) && discount>=0 && discount<=99
+    ? 'Precio vigente: '+money.format(priceAfterDiscount(base,discount)) : '';
+}
+el('stock-rows').addEventListener('click',event=>{
+  const sku = event.target.closest('[data-edit]')?.dataset.edit;
+  if (!sku) return;
+  editing = products.find(product=>product.id===sku);
+  el('catalog-title').textContent = 'Editar '+editing.name;
+  for(const field of ['name','description','material','measurements','basePrice','discount']) {
+    productForm.elements.namedItem(field).value = editing[field];
+  }
+  for(let i=0;i<3;i++) productForm.elements['photo'+(i+1)].value = editing.photos[i] || '';
+  el('catalog-feedback').textContent = '';
+  renderPricePreview();
+  el('catalog-editor').showModal();
+});
+productForm.addEventListener('input',renderPricePreview);
+
+async function saveCatalogChange(form,dialog,feedback,endpoint,body,message) {
+  const submit = form.querySelector('button');
+  submit.disabled = true;
+  feedback.textContent = '';
+  try {
+    await api(endpoint,'PUT',body);
+    dialog.close();
+    await loadInventory();
+    el('admin-status').textContent = message;
+  } catch (error) {
+    if (error.status===409 || error.status===401) {
+      dialog.close();
+      await start().catch(showError);
+      showError(error);
+    } else {
+      (dialog.open ? feedback : el('admin-status')).textContent = error.message;
+    }
+  } finally {
+    submit.disabled = false;
+  }
+}
+productForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const fields = productForm.elements;
+  const body = {sku:editing.id,version:editing.priceVersion,
+    basePrice:fields.basePrice.valueAsNumber,discount:fields.discount.valueAsNumber,
+    photos:[fields.photo1,fields.photo2,fields.photo3].map(input=>input.value.trim())
+  };
+  while (body.photos.at(-1)==='') body.photos.pop();
+  for(const field of ['name','description','material','measurements']) body[field] = fields.namedItem(field).value;
+  return saveCatalogChange(productForm,el('catalog-editor'),el('catalog-feedback'),'catalog',body,'Ficha y precio actualizados.');
+});
+
+function updateDiscountPreview() {
+  const discount = discountsForm.elements.discount.valueAsNumber;
+  const rows = Array.from(discountRows.querySelectorAll('input[type=checkbox]'));
+  const count = rows.filter(input=>input.checked).length;
+  const valid = Number.isInteger(discount) && discount>=0 && discount<=99;
+  for (const input of rows) {
+    const product = products.find(item=>item.id===input.value);
+    const preview = input.closest('label').querySelector('output');
+    preview.textContent = input.checked && valid
+      ? money.format(product.price)+' → '+money.format(priceAfterDiscount(product.basePrice,discount))
+      : money.format(product.price);
+  }
+  const all = el('discount-select-all');
+  all.checked = rows.length>0 && count===rows.length;
+  all.indeterminate = count>0 && count<rows.length;
+  const submit = el('apply-discount');
+  submit.disabled = !count || !valid;
+  submit.textContent = count ? `Aplicar a ${count} ${count===1?'producto':'productos'}` : 'Aplicar rebaja';
+}
+el('open-discounts').addEventListener('click',()=>{
+  discountsForm.reset();
+  discountsForm.elements.discount.value = 10;
+  discountRows.replaceChildren();
+  for (const product of products) {
+    const label = document.createElement('label');
+    label.className = 'discount-row check-label';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = product.id;
+    const name = document.createElement('span');
+    name.textContent = product.name;
+    const price = document.createElement('output');
+    label.append(input,name,price);
+    discountRows.append(label);
+  }
+  el('discount-feedback').textContent = '';
+  updateDiscountPreview();
+  el('discount-editor').showModal();
+});
+el('discount-select-all').addEventListener('change',event=>{
+  for (const input of discountRows.querySelectorAll('input')) input.checked = event.currentTarget.checked;
+});
+discountsForm.addEventListener('input',event=>{
+  if (event.target.id!=='discount-select-all') updateDiscountPreview();
+});
+discountsForm.addEventListener('change',updateDiscountPreview);
+discountsForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const items = Array.from(discountRows.querySelectorAll('input:checked'),input=>{
+    const product = products.find(item=>item.id===input.value);
+    return {sku:product.id,version:product.priceVersion};
+  });
+  if (!items.length || el('apply-discount').disabled) return;
+  const discount = discountsForm.elements.discount.valueAsNumber;
+  return saveCatalogChange(discountsForm,el('discount-editor'),el('discount-feedback'),'catalog/discounts',
+    {discount,items},`Descuento actualizado en ${items.length} ${items.length===1?'producto':'productos'}.`);
+});

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Inventario | Miralú</title>
+  <link rel="icon" href="/logo.jpg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/admin.css">
+  <script defer src="/admin.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><img src="/logo.jpg" alt="" width="54" height="54"><span>Miralú<small>L’Atelier des Couleurs</small></span></a>
+  <a href="/">Ver tienda</a>
+</header>
+<main class="admin-main">
+  <section id="access" class="access">
+    <h1 id="auth-title">Inventario</h1>
+    <p id="auth-description">Verificando acceso…</p>
+    <form id="login" hidden>
+      <label>Usuario<input name="username" autocomplete="username" minlength="3" maxlength="40" required></label>
+      <label>Contraseña<input type="password" name="password" autocomplete="current-password" minlength="15" maxlength="128" required></label>
+      <button class="primary" id="login-button">Entrar</button>
+    </form>
+    <a id="verify-owner" href="/signin-with-chatgpt?return_to=/admin" hidden>Verificar cuenta propietaria con ChatGPT</a>
+    <p id="login-status" role="status"></p>
+  </section>
+  <section id="dashboard" hidden>
+    <div class="dashboard-head"><div><h1>Inventario</h1><p>Stock, precios y fichas por SKU</p></div><button class="plain" id="logout" type="button">Cerrar sesión</button></div>
+    <div class="metrics" id="metrics" aria-live="polite"></div>
+    <div class="tools">
+      <label>Buscar<input id="stock-search" type="search" placeholder="Nombre o SKU"></label>
+      <label>Disponibilidad<select id="stock-filter"><option value="all">Todas</option><option value="low">Stock bajo</option><option value="out">Agotado</option><option value="ok">Disponible</option></select></label>
+      <button class="table-button" id="open-discounts" type="button">Rebajas por lote</button>
+      <button class="plain" id="export-csv" type="button">Exportar inventario CSV</button>
+    </div>
+    <p id="admin-status" role="status"></p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Producto</th><th>SKU</th><th>Precio normal</th><th>Descuento</th><th>Precio vigente</th><th>Unidades</th><th>Mínimo</th><th>Estado</th><th>Acción</th></tr></thead>
+      <tbody id="stock-rows"></tbody>
+    </table></div>
+    <h2 class="admin-heading">Movimientos recientes</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Fecha</th><th>SKU</th><th>Stock</th><th>Mínimo</th><th>Motivo</th><th>Usuario</th></tr></thead>
+      <tbody id="movement-rows"></tbody>
+    </table></div>
+  </section>
+</main>
+<dialog id="adjust" aria-labelledby="adjust-title">
+  <div class="dialog-head"><h2 id="adjust-title">Ajuste de inventario</h2><form method="dialog"><button class="close" aria-label="Cerrar ajuste">×</button></form></div>
+  <form id="adjust-form">
+    <label>Tipo de movimiento<select id="adjust-type"><option value="add">Entrada</option><option value="remove">Salida</option><option value="set">Fijar stock</option></select></label>
+    <label><span id="quantity-label">Unidades</span><input id="adjust-quantity" type="number" min="0" max="9999" required></label>
+    <label>Alerta de stock bajo<input id="adjust-threshold" type="number" min="0" max="9999" required></label>
+    <label>Motivo<input id="adjust-reason" minlength="3" maxlength="160" required placeholder="Recepción, venta manual, conteo…"></label>
+    <p id="adjust-status" role="status"></p>
+    <button class="primary">Guardar movimiento</button>
+  </form>
+</dialog>
+<dialog id="catalog-editor" aria-labelledby="catalog-title">
+  <div class="dialog-head"><h2 id="catalog-title">Editar ficha</h2><form method="dialog"><button class="close" aria-label="Cerrar ficha">×</button></form></div>
+  <form id="catalog-form" class="catalog-form">
+    <div class="field-pair">
+      <label>Precio normal (CLP)<input name="basePrice" type="number" min="1" max="10000000" required></label>
+      <label>Descuento (%)<input name="discount" type="number" min="0" max="99" required></label>
+    </div>
+    <output id="catalog-preview"></output>
+    <label>Nombre del producto<input name="name" maxlength="80" required></label>
+    <label>Descripción<textarea name="description" rows="3" maxlength="750"></textarea></label>
+    <div class="field-pair">
+      <label>Material<input name="material" maxlength="160" placeholder="Ej. acero inoxidable"></label>
+      <label>Medidas<input name="measurements" maxlength="160" placeholder="Ej. diámetro 18 mm"></label>
+    </div>
+    <fieldset>
+      <legend>Fotos del producto</legend>
+      <p>Usa enlaces HTTPS directos a las imágenes.</p>
+      <label>Foto principal<input type="url" name="photo1" placeholder="https://…" maxlength="1000"></label>
+      <label>Foto de detalle<input type="url" name="photo2" placeholder="https://…" maxlength="1000"></label>
+      <label>Foto en uso<input type="url" name="photo3" placeholder="https://…" maxlength="1000"></label>
+    </fieldset>
+    <p id="catalog-feedback" role="status"></p>
+    <button class="primary">Guardar ficha</button>
+  </form>
+</dialog>
+<dialog id="discount-editor" aria-labelledby="discount-title">
+  <div class="dialog-head"><h2 id="discount-title">Rebajas por lote</h2><form method="dialog"><button class="close" aria-label="Cerrar rebajas">×</button></form></div>
+  <form id="discount-form" class="catalog-form">
+    <label>Nuevo descuento (%)<input name="discount" type="number" min="0" max="99" required></label>
+    <p>Reemplaza el descuento de los productos seleccionados. Usa 0% para quitar la rebaja.</p>
+    <label class="check-label"><input type="checkbox" id="discount-select-all">Seleccionar todos</label>
+    <div id="discount-products"></div>
+    <p id="discount-feedback" role="status"></p>
+    <button class="primary" id="apply-discount" disabled>Aplicar rebaja</button>
+  </form>
+</dialog>
+</body>
+</html>
