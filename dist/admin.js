@@ -53,11 +53,23 @@ function render() {
     edit.dataset.edit = item.id;
     edit.textContent = 'Editar ficha';
     edit.setAttribute('aria-label','Editar ficha de '+item.name);
+    const publication = item.publishAt === -1 ? 'Borrador' : item.publishAt > Date.now() ? 'Programado: '+dateFormat.format(item.publishAt) : 'Publicado';
+    cell(row,publication);
+    const promotion = item.promotion;
+    cell(row,promotion ? `${promotion.discount}% · ${promotion.starts_at<=Date.now() ? 'Activa' : 'Programada'} · ${dateFormat.format(promotion.starts_at)} a ${dateFormat.format(promotion.ends_at)}` : '—');
     const actions = row.insertCell();
     actions.className = 'row-actions';
     actions.append(action,edit);
+    if (item.publishAt!==undefined) {
+      const publish = document.createElement('button');
+      publish.type = 'button';
+      publish.className = 'table-button';
+      publish.dataset.publish = item.id;
+      publish.textContent = 'Publicación';
+      actions.append(publish);
+    }
   }
-  if (!list.length) cell(stock.insertRow(),'Sin productos para este filtro.').colSpan = 9;
+  if (!list.length) cell(stock.insertRow(),'Sin productos para este filtro.').colSpan = 11;
 
   const movements = el('movement-rows');
   movements.replaceChildren();
@@ -193,6 +205,41 @@ start().catch(showError);
 const productForm = el('catalog-form');
 const discountsForm = el('discount-form');
 const discountRows = el('discount-products');
+const publicationForm = el('publication-form');
+const chileInput = new Intl.DateTimeFormat('sv-SE',{
+  timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+const localDate = timestamp => chileInput.format(timestamp).replace(' ','T');
+let publishing;
+function togglePublicationDate(form) {
+  const date = form.elements.publishDate;
+  const scheduled = form.elements.publication.value==='scheduled';
+  date.disabled = !scheduled;
+  date.required = scheduled;
+  date.closest('label').hidden = !scheduled;
+}
+for (const form of [productForm,publicationForm]) {
+  form.elements.publication.addEventListener('change',()=>togglePublicationDate(form));
+}
+el('stock-rows').addEventListener('click',event=>{
+  const sku = event.target.closest('[data-publish]')?.dataset.publish;
+  if (!sku) return;
+  publishing = products.find(item=>item.id===sku);
+  publicationForm.reset();
+  publicationForm.elements.publication.value = publishing.publishAt===-1 ? 'draft' : publishing.publishAt>Date.now() ? 'scheduled' : 'now';
+  if (publishing.publishAt>Date.now()) publicationForm.elements.publishDate.value = localDate(publishing.publishAt);
+  togglePublicationDate(publicationForm);
+  el('publication-title').textContent = 'Publicación de '+publishing.name;
+  el('publication-feedback').textContent = '';
+  el('publication-editor').showModal();
+});
+publicationForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  return saveCatalogChange(publicationForm,el('publication-editor'),el('publication-feedback'),'publication',{
+    sku:publishing.id, publication:publicationForm.elements.publication.value,
+    publishDate:publicationForm.elements.publishDate.value
+  },'Publicación actualizada.');
+});
 let editing;
 const priceAfterDiscount = (base,discount)=>Math.max(1,Math.round(base*(100-discount)/100));
 
@@ -225,19 +272,23 @@ function updatePhotoPreview(i) {
 function openProductEditor(product) {
   editing = product;
   productForm.reset();
+  togglePublicationDate(productForm);
   const create = !product;
   const fields = el('new-product-fields');
   fields.hidden = !create;
   fields.disabled = !create;
   el('catalog-title').textContent = create ? 'Nuevo producto' : 'Editar '+product.name;
-  el('catalog-submit').textContent = create ? 'Guardar y publicar' : 'Guardar ficha';
+  el('catalog-submit').textContent = create ? 'Guardar producto' : 'Guardar ficha';
   if (product) {
     for(const field of ['name','description','material','measurements','basePrice','discount']) {
       productForm.elements.namedItem(field).value = product[field];
     }
   } else {
     productForm.elements.discount.value = 0;
+    productForm.elements.publication.value = 'draft';
+    togglePublicationDate(productForm);
   }
+  if (product) productForm.elements.discount.value = product.regularDiscount ?? product.discount;
   for(let i=1;i<=3;i++) {
     productForm.elements['photo'+i].value = product?.photos[i-1] || '';
     updatePhotoPreview(i);
@@ -300,6 +351,8 @@ async function catalogPayload(fields,product) {
   };
   if (!product) {
     body.category = fields.category.value;
+    body.publication = fields.publication.value;
+    body.publishDate = fields.publishDate.value;
     body.stock = fields.stock.valueAsNumber;
     body.threshold = fields.threshold.valueAsNumber;
   }
@@ -330,18 +383,28 @@ productForm.addEventListener('submit',event=>{
   const product = editing;
   return saveCatalogChange(productForm,el('catalog-editor'),el('catalog-feedback'),'catalog',
     ()=>catalogPayload(productForm.elements,product),
-    product ? 'Ficha y precio actualizados.' : 'Producto publicado en la tienda.',product ? 'PUT' : 'POST');
+    product ? 'Ficha y precio actualizados.' : 'Producto guardado. Revisa su estado en Publicación.',product ? 'PUT' : 'POST');
 });
 
 function updateDiscountPreview() {
+  const mode = discountsForm.elements.discountMode.value;
   const discount = discountsForm.elements.discount.valueAsNumber;
+  const dates = el('promotion-dates');
+  dates.hidden = mode!=='scheduled';
+  dates.disabled = dates.hidden;
+  el('discount-percent').hidden = mode==='cancel';
+  discountsForm.elements.discount.disabled = mode==='cancel';
+  el('discount-guidance').textContent = mode==='scheduled'
+    ? 'La nueva programación reemplaza una promoción existente en los productos seleccionados. Al terminar, vuelve el precio habitual.'
+    : mode==='cancel' ? 'Quita la promoción temporal de los productos seleccionados. Se conserva la rebaja habitual.'
+    : 'Usa 0% para quitar la rebaja habitual. Una promoción activa tiene prioridad.';
   const rows = Array.from(discountRows.querySelectorAll('input[type=checkbox]'));
   const count = rows.filter(input=>input.checked).length;
-  const valid = Number.isInteger(discount) && discount>=0 && discount<=99;
+  const valid = mode==='cancel' || (Number.isInteger(discount) && discount>=(mode==='scheduled'?1:0) && discount<=99);
   for (const input of rows) {
     const product = products.find(item=>item.id===input.value);
     const preview = input.closest('label').querySelector('output');
-    preview.textContent = input.checked && valid
+    preview.textContent = input.checked && valid && mode!=='cancel'
       ? money.format(product.price)+' → '+money.format(priceAfterDiscount(product.basePrice,discount))
       : money.format(product.price);
   }
@@ -387,6 +450,11 @@ discountsForm.addEventListener('submit',event=>{
   });
   if (!items.length || el('apply-discount').disabled) return;
   const discount = discountsForm.elements.discount.valueAsNumber;
+  const mode = discountsForm.elements.discountMode.value;
+  if (mode!=='instant') return saveCatalogChange(discountsForm,el('discount-editor'),el('discount-feedback'),'promotions',{
+    skus:items.map(item=>item.sku), discount, cancel:mode==='cancel',
+    startsAt:discountsForm.elements.startsAt.value, endsAt:discountsForm.elements.endsAt.value
+  },mode==='cancel' ? 'Promoción retirada.' : 'Promoción programada.');
   return saveCatalogChange(discountsForm,el('discount-editor'),el('discount-feedback'),'catalog/discounts',
     {discount,items},`Descuento actualizado en ${items.length} ${items.length===1?'producto':'productos'}.`);
 });

@@ -52,6 +52,7 @@ export default {
         const auth = await adminAuth(request,env,url);
         if (auth) return auth;
       }
+      if (path === '/api/admin/publication' || path === '/api/admin/promotions') return await scheduleAdmin(request,env,url);
       if (path === '/api/admin/catalog' || path === '/api/admin/catalog/discounts') return await adminCatalog(request,env,url);
       if (path === '/api/checkout' && request.method === 'POST') {
         const payload = await request.json().catch(()=>null);
@@ -62,13 +63,13 @@ export default {
         if (!admin) return json({message:'Inicia sesión para administrar el inventario.'},401);
         if (request.method === 'GET') {
           const history = await env.DB.prepare('SELECT * FROM inventory_movements ORDER BY id DESC LIMIT 100').all();
-          return json({products:await catalogProducts(env.DB),history:history.results});
+          return json({products:await catalogProducts(env.DB,true),history:history.results});
         }
         if (request.method !== 'PUT' || request.headers.get('Origin') !== url.origin) {
           return json({message:'Solicitud no autorizada.'},403);
         }
         const item = await request.json().catch(()=>null);
-        const product = (await catalogProducts(env.DB)).find(product=>product.id===item?.sku);
+        const product = (await catalogProducts(env.DB,true)).find(product=>product.id===item?.sku);
         const reason = typeof item?.reason === 'string' ? item.reason.trim() : '';
         if (!product || !Number.isInteger(item.stock) || item.stock < 0 || item.stock > 9999 ||
             !Number.isInteger(item.threshold) || item.threshold < 0 || item.threshold > 9999 ||

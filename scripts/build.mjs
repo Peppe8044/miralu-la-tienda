@@ -11,5 +11,6 @@ const catalog = (await readFile('dist/catalog.mjs','utf8')).replace('export cons
 const auth = await readFile('auth.mjs','utf8');
 const pricing = await readFile('pricing.mjs','utf8');
 const media = await readFile('product-photos.mjs','utf8');
+const schedules = await readFile('schedules.mjs','utf8');
 const worker = (await readFile('worker.mjs','utf8')).replace(/^import .+;\n/gm,'');
-await writeFile('dist/server/index.js', 'const assets = ' + JSON.stringify(assets) + ';\n' + catalog + '\n' + auth + '\n' + pricing + '\n' + media + '\n' + worker);
+await writeFile('dist/server/index.js', 'const assets = ' + JSON.stringify(assets) + ';\n' + catalog + '\n' + auth + '\n' + pricing + '\n' + media + '\n' + schedules + '\n' + worker);

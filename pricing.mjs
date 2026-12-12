@@ -1,27 +1,34 @@
 const salePrice = (base,discount) => Math.max(1,Math.round(base*(100-discount)/100));
 
 const validCategories = new Set([...catalog.map(product=>product.category),'Accesorios']);
-async function catalogProducts(db) {
-  const [{results:inventory},{results:settings},{results:added}] = await db.batch([
+async function catalogProducts(db,includeHidden=false,now=Date.now()) {
+  const [{results:inventory},{results:settings},{results:added},{results:promotions}] = await db.batch([
     db.prepare('SELECT sku,stock,version,low_stock FROM inventory'),
     db.prepare('SELECT * FROM catalog_settings'),
-    db.prepare('SELECT sku,category FROM catalog_products ORDER BY created_at DESC, rowid DESC')
+    db.prepare('SELECT sku,category,publish_at FROM catalog_products ORDER BY created_at DESC, rowid DESC'),
+    db.prepare('SELECT * FROM catalog_promotions WHERE ends_at>?').bind(now)
   ]);
   const stockBySku = new Map(inventory.map(row=>[row.sku,row]));
   const settingsBySku = new Map(settings.map(row=>[row.sku,row]));
-  const created = added.map(row=>({id:row.sku,category:row.category,image:'/logo.jpg',initialStock:0,sample:false}));
+  const bySku = new Map(promotions.map(row=>[row.sku,row]));
+  const created = added.filter(row=>includeHidden || (row.publish_at>=0 && row.publish_at<=now))
+    .map(row=>({id:row.sku,category:row.category,image:'/logo.jpg',initialStock:0,sample:false,
+      ...(includeHidden ? {publishAt:row.publish_at} : {})
+    }));
   return [...created,...catalog].map(({initialStock,wornExample,detailExample,exampleSpecs,...product})=>{
     const stock = stockBySku.get(product.id);
     const setting = settingsBySku.get(product.id);
     const basePrice = setting?.base_price ?? product.price;
-    const discount = setting?.discount ?? 0;
+    const regularDiscount = setting?.discount ?? 0;
+    const promotion = bySku.get(product.id);
+    const discount = promotion && promotion.starts_at<=now ? promotion.discount : regularDiscount;
     const photos = setting?.images ? JSON.parse(setting.images) : [];
     const showExample = wornExample && !photos.some(Boolean) && !setting?.material && !setting?.measurements &&
       (!setting?.name || setting.name===product.name) && (!setting?.description || setting.description===product.description);
     return {
       ...product, sample:product.sample!==false, name:setting?.name || product.name, description:setting?.description || product.description,
       stock:stock?.stock ?? initialStock, version:stock?.version ?? 0, threshold:stock?.low_stock ?? 3,
-      basePrice, discount, price:salePrice(basePrice,discount), priceVersion:setting?.version ?? 0,
+      basePrice, discount, ...(includeHidden ? {regularDiscount,promotion:promotion ?? null} : {}), price:salePrice(basePrice,discount), priceVersion:setting?.version ?? 0,
       material:setting?.material || '', measurements:setting?.measurements || '',
       image:photos[0] || product.image, photos, wornExample:showExample ? wornExample : null,
       detailExample:showExample ? detailExample ?? null : null, exampleSpecs:showExample ? exampleSpecs ?? null : null
@@ -43,7 +50,7 @@ async function adminCatalog(request,env,url) {
   if (!admin) return json({message:'Inicia sesión para administrar el catálogo.'},401);
   const payload = await request.json().catch(()=>null);
   if (!isWhole(payload?.discount,0,99)) return json({message:'Ingresa un descuento entre 0 y 99%.'},400);
-  const existing = new Set((await catalogProducts(env.DB)).map(product=>product.id));
+  const existing = new Set((await catalogProducts(env.DB,true)).map(product=>product.id));
   if (discounts) {
     const items = payload.items;
     if (!Array.isArray(items) || !items.length || items.length>existing.size ||
@@ -93,9 +100,11 @@ async function adminCatalog(request,env,url) {
 
   const values = [payload.basePrice,payload.discount,...Object.keys(textFields).map(key=>payload[key].trim()),JSON.stringify(payload.photos)];
   if (create) {
+    const when = publicationTime({...payload,publication:payload.publication ?? 'now'});
+    if (when===null) return json({message:'Selecciona una fecha futura válida en hora de Santiago.'},400);
     try {
       await env.DB.batch([
-        env.DB.prepare('INSERT INTO catalog_products(sku,category) VALUES (?,?)').bind(sku,payload.category),
+        env.DB.prepare('INSERT INTO catalog_products(sku,category,publish_at) VALUES (?,?,?)').bind(sku,payload.category,when),
         env.DB.prepare('INSERT INTO catalog_settings(sku,base_price,discount,name,description,material,measurements,images) VALUES (?,?,?,?,?,?,?,?)').bind(sku,...values),
         env.DB.prepare('INSERT INTO inventory(sku,stock,low_stock) VALUES (?,?,?)').bind(sku,payload.stock,payload.threshold),
         env.DB.prepare('INSERT INTO inventory_movements(sku,old_stock,new_stock,old_threshold,new_threshold,reason,actor) VALUES (?,0,?,3,?,?,?)')

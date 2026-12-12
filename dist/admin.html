@@ -41,7 +41,7 @@
     </div>
     <p id="admin-status" role="status"></p>
     <div class="table-scroll"><table>
-      <thead><tr><th>Producto</th><th>SKU</th><th>Precio normal</th><th>Descuento</th><th>Precio vigente</th><th>Unidades</th><th>Mínimo</th><th>Estado</th><th>Acción</th></tr></thead>
+      <thead><tr><th>Producto</th><th>SKU</th><th>Precio normal</th><th>Descuento</th><th>Precio vigente</th><th>Unidades</th><th>Mínimo</th><th>Estado</th><th>Publicación</th><th>Promoción</th><th>Acción</th></tr></thead>
       <tbody id="stock-rows"></tbody>
     </table></div>
     <h2 class="admin-heading">Movimientos recientes</h2>
@@ -75,6 +75,8 @@
         <label>Stock inicial<input name="stock" type="number" min="0" max="9999" value="0" required></label>
         <label>Alerta de stock bajo<input name="threshold" type="number" min="0" max="9999" value="3" required></label>
       </div>
+      <label>Publicación<select name="publication" data-publication><option value="now">Publicar ahora</option><option value="draft">Guardar borrador</option><option value="scheduled">Programar publicación</option></select></label>
+      <label hidden>Fecha y hora de Santiago<input name="publishDate" type="datetime-local" disabled></label>
     </fieldset>
     <div class="field-pair">
       <label>Precio normal (CLP)<input name="basePrice" type="number" min="1" max="10000000" required></label>
@@ -113,12 +115,26 @@
 <dialog id="discount-editor" aria-labelledby="discount-title">
   <div class="dialog-head"><h2 id="discount-title">Rebajas por lote</h2><form method="dialog"><button class="close" aria-label="Cerrar rebajas">×</button></form></div>
   <form id="discount-form" class="catalog-form">
-    <label>Nuevo descuento (%)<input name="discount" type="number" min="0" max="99" required></label>
-    <p>Reemplaza el descuento de los productos seleccionados. Usa 0% para quitar la rebaja.</p>
+    <label>Modalidad<select name="discountMode"><option value="instant">Rebaja inmediata</option><option value="scheduled">Programar promoción</option><option value="cancel">Quitar promoción programada o activa</option></select></label>
+    <fieldset id="promotion-dates" hidden disabled>
+      <legend>Horario de Santiago de Chile</legend>
+      <div class="field-pair"><label>Inicio<input name="startsAt" type="datetime-local" required></label><label>Término<input name="endsAt" type="datetime-local" required></label></div>
+    </fieldset>
+    <label id="discount-percent">Nuevo descuento (%)<input name="discount" type="number" min="0" max="99" required></label>
+    <p id="discount-guidance">Reemplaza el descuento habitual. Usa 0% para quitarlo.</p>
     <label class="check-label"><input type="checkbox" id="discount-select-all">Seleccionar todos</label>
     <div id="discount-products"></div>
     <p id="discount-feedback" role="status"></p>
     <button class="primary" id="apply-discount" disabled>Aplicar rebaja</button>
+  </form>
+</dialog>
+<dialog id="publication-editor" aria-labelledby="publication-title">
+  <div class="dialog-head"><h2 id="publication-title">Publicación</h2><form method="dialog"><button class="close" aria-label="Cerrar publicación">×</button></form></div>
+  <form id="publication-form" class="catalog-form">
+    <label>Publicación<select name="publication" data-publication><option value="now">Publicar ahora</option><option value="draft">Guardar borrador</option><option value="scheduled">Programar publicación</option></select></label>
+    <label hidden>Fecha y hora de Santiago<input name="publishDate" type="datetime-local" disabled></label>
+    <p id="publication-feedback" role="status"></p>
+    <button class="primary">Guardar publicación</button>
   </form>
 </dialog>
 </body>
