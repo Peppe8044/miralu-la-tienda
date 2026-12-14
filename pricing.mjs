@@ -1,6 +1,10 @@
 const salePrice = (base,discount) => Math.max(1,Math.round(base*(100-discount)/100));
 
-const validCategories = new Set([...catalog.map(product=>product.category),'Accesorios']);
+const shopCategories = ['Aros','Collares','Anillos','Pulseras','Lentes de sol','Otros'];
+// Tipo de material para filtrar. Cada producto tiene uno solo: un aro de plata y uno de oro son productos distintos.
+const materialTypes = ['Acero','Plata','Oro','Otro'];
+// 'Accesorios' se mantiene para fichas creadas antes del cambio de categorías.
+const validCategories = new Set([...shopCategories,...catalog.map(product=>product.category),'Accesorios']);
 async function catalogProducts(db,includeHidden=false,now=Date.now()) {
   const [{results:inventory},{results:settings},{results:added},{results:promotions}] = await db.batch([
     db.prepare('SELECT sku,stock,version,low_stock FROM inventory'),
@@ -27,6 +31,7 @@ async function catalogProducts(db,includeHidden=false,now=Date.now()) {
       (!setting?.name || setting.name===product.name) && (!setting?.description || setting.description===product.description);
     return {
       ...product, sample:product.sample!==false, name:setting?.name || product.name, description:setting?.description || product.description,
+      materialType:setting?.material_type || product.materialType || '',
       stock:stock?.stock ?? initialStock, version:stock?.version ?? 0, threshold:stock?.low_stock ?? 3,
       basePrice, discount, ...(includeHidden ? {regularDiscount,promotion:promotion ?? null} : {}), price:salePrice(basePrice,discount), priceVersion:setting?.version ?? 0,
       material:setting?.material || '', measurements:setting?.measurements || '',
@@ -98,14 +103,16 @@ async function adminCatalog(request,env,url) {
         } catch { return true; }
       })) return json({message:'Revisa los datos de la ficha y usa enlaces HTTPS directos para las fotos.'},400);
 
-  const values = [payload.basePrice,payload.discount,...Object.keys(textFields).map(key=>payload[key].trim()),JSON.stringify(payload.photos)];
+  const materialType = payload.materialType ?? '';
+  if (materialType!=='' && !materialTypes.includes(materialType)) return json({message:'Elige un tipo de material válido.'},400);
+  const values = [payload.basePrice,payload.discount,...Object.keys(textFields).map(key=>payload[key].trim()),JSON.stringify(payload.photos),materialType];
   if (create) {
     const when = publicationTime({...payload,publication:payload.publication ?? 'now'});
     if (when===null) return json({message:'Selecciona una fecha futura válida en hora de Santiago.'},400);
     try {
       await env.DB.batch([
         env.DB.prepare('INSERT INTO catalog_products(sku,category,publish_at) VALUES (?,?,?)').bind(sku,payload.category,when),
-        env.DB.prepare('INSERT INTO catalog_settings(sku,base_price,discount,name,description,material,measurements,images) VALUES (?,?,?,?,?,?,?,?)').bind(sku,...values),
+        env.DB.prepare('INSERT INTO catalog_settings(sku,base_price,discount,name,description,material,measurements,images,material_type) VALUES (?,?,?,?,?,?,?,?,?)').bind(sku,...values),
         env.DB.prepare('INSERT INTO inventory(sku,stock,low_stock) VALUES (?,?,?)').bind(sku,payload.stock,payload.threshold),
         env.DB.prepare('INSERT INTO inventory_movements(sku,old_stock,new_stock,old_threshold,new_threshold,reason,actor) VALUES (?,0,?,3,?,?,?)')
           .bind(sku,payload.stock,payload.threshold,'Alta de producto',admin.username)
@@ -119,8 +126,8 @@ async function adminCatalog(request,env,url) {
     return json({sku},201);
   }
   const statement = payload.version===0
-    ? env.DB.prepare('INSERT INTO catalog_settings(sku,base_price,discount,name,description,material,measurements,images) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(sku) DO NOTHING').bind(sku,...values)
-    : env.DB.prepare('UPDATE catalog_settings SET base_price=?,discount=?,name=?,description=?,material=?,measurements=?,images=?,version=version+1 WHERE sku=? AND version=?').bind(...values,sku,payload.version);
+    ? env.DB.prepare('INSERT INTO catalog_settings(sku,base_price,discount,name,description,material,measurements,images,material_type) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(sku) DO NOTHING').bind(sku,...values)
+    : env.DB.prepare('UPDATE catalog_settings SET base_price=?,discount=?,name=?,description=?,material=?,measurements=?,images=?,material_type=?,version=version+1 WHERE sku=? AND version=?').bind(...values,sku,payload.version);
   const result = await statement.run();
   if (!result.meta.changes) return json({message:'La ficha cambió. Abre la versión actualizada y vuelve a intentar.'},409);
   return json({sku});

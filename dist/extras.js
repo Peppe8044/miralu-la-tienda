@@ -21,8 +21,15 @@ byId('review-order').addEventListener('click',async event => {
     if (updated) await refreshCatalog().catch(()=>{});
     const summary = document.createElement('p');
     summary.className = 'demo';
-    summary.textContent = `Productos validados: ${quote.items.reduce((sum,item)=>sum+item.quantity,0)}. Subtotal: ${currency.format(quote.subtotal)}. ${quote.savings ? `Ahorro: ${currency.format(quote.savings)}. ` : ''}El pago y el despacho están pendientes de configuración.`;
-    feedback.replaceChildren(summary);
+    const validated = `Productos validados: ${quote.items.reduce((sum,item)=>sum+item.quantity,0)}. Subtotal: ${currency.format(quote.subtotal)}. ${quote.savings ? `Ahorro: ${currency.format(quote.savings)}. ` : ''}`;
+    if (miraluShop?.ordersEnabled) {
+      summary.textContent = validated + 'Completa tus datos para reservar tu pedido.';
+      feedback.replaceChildren(summary,orderForm(confirmation=>feedback.replaceChildren(confirmation)));
+    } else {
+      summary.textContent = validated + `El pago todavía no se hace en la web: ${miraluShop?.shipping?.length ? 'completa tus datos y envía' : 'copia y envía'} tu pedido a Miralú para coordinar despacho y pago.`;
+      const next = miraluShop?.shipping?.length ? orderForm(actions=>feedback.replaceChildren(summary,actions),quote) : orderActions(orderMessage(quote,catalog));
+      feedback.replaceChildren(summary,next);
+    }
   } catch (error) {
     if (error.status === 409) await refreshCatalog().catch(()=>{});
     feedback.textContent = error.message;
@@ -31,32 +38,80 @@ byId('review-order').addEventListener('click',async event => {
   }
 });
 
-function chatbotReply(message) {
-  const question = normalize(message);
-  const matched = catalog.find(product=>question.includes(normalize(product.name)));
-  if (matched) {
-    return `${matched.name} · ${currency.format(matched.price)}. ${matched.stock ? (matched.sample ? 'Disponible en el catálogo de muestra.' : 'Disponible.') : 'Agotado.'}`;
+function orderActions(text) {
+  const box = document.createElement('div');
+  box.className = 'order-send';
+  const label = document.createElement('label');
+  label.textContent = 'Tu pedido para enviar';
+  const message = document.createElement('textarea');
+  message.readOnly = true;
+  message.rows = Math.min(10,text.split('\n').length+1);
+  message.value = text;
+  label.append(message);
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'primary';
+  copy.textContent = 'Copiar pedido';
+  copy.addEventListener('click',async()=>{
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'Pedido copiado';
+    } catch {
+      message.select();
+      copy.textContent = 'Selecciona el texto y cópialo';
+    }
+  });
+  const instagram = document.createElement('a');
+  instagram.href = miraluContact.instagram;
+  instagram.target = '_blank';
+  instagram.rel = 'noopener';
+  instagram.textContent = 'Enviar por Instagram';
+  box.append(label,copy,instagram);
+  const whatsapp = whatsappLink(miraluContact.whatsapp,text);
+  if (whatsapp) {
+    const link = document.createElement('a');
+    link.href = whatsapp;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Enviar por WhatsApp';
+    box.append(link);
   }
-  if (/envio|despacho|retiro/.test(question)) return 'Las opciones de despacho están por confirmar. Puedes consultar directamente por Instagram.';
-  if (/pago|compra|carrito|pedido/.test(question)) return 'Agrega tus favoritos al carrito y selecciona Revisar compra para validar el stock y el subtotal. El pago está pendiente de configuración.';
-  const category = categories.find(name=>name!=='Todo' && question.includes(normalize(name)));
-  if (category || /producto|accesorio|stock|disponib|catalogo/.test(question)) {
-    const available = catalog.filter(product=>product.stock && (!category || category===product.category));
-    return available.length ? 'Disponibles: ' + available.map(product=>product.name+(product.sample ? ' (muestra)' : '')).join(', ') + '.' : 'No encuentro productos disponibles para esa consulta.';
-  }
-  return 'Puedo ayudarte con productos, stock, carrito y envíos. Si buscas otra cosa, escríbenos por Instagram.';
+  return box;
+}
+
+function chatBubble(text,className) {
+  const bubble = document.createElement('p');
+  if (className) bubble.className = className;
+  bubble.textContent = text;
+  return bubble;
 }
 
 function askChat(message) {
   const text = message.trim();
   if (!text) return;
   const messages = byId('messages');
-  const sent = document.createElement('p');
-  sent.className = 'sent';
-  sent.textContent = text;
-  const reply = document.createElement('p');
-  reply.textContent = chatbotReply(text);
-  messages.append(sent,reply);
+  const reply = chatReply(text,{products:catalog,shop:miraluShop,contact:miraluContact});
+  messages.append(chatBubble(text,'sent'),chatBubble(reply.text));
+  const actions = document.createElement('div');
+  actions.className = 'chat-actions';
+  for (const product of reply.products || []) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.detail = product.id;
+    button.textContent = `Ver ${product.name}`;
+    actions.append(button);
+  }
+  for (const {label,href} of reply.links || []) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = label;
+    if (!href.startsWith('#')) {
+      link.target = '_blank';
+      link.rel = 'noopener';
+    }
+    actions.append(link);
+  }
+  if (actions.children.length) messages.append(actions);
   messages.scrollTop = messages.scrollHeight;
 }
 
@@ -70,4 +125,6 @@ byId('chat-form').addEventListener('submit',event=>{
 byId('chat').addEventListener('click',event=>{
   const question = event.target.closest('[data-question]')?.dataset.question;
   if (question) askChat(question);
+  // El estado del pedido se abre en su propia ventana.
+  if (event.target.closest('a[href^="#pedido"]')) byId('chat').close();
 });

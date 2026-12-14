@@ -11,7 +11,23 @@ const detail = byId('detail');
 const bag = byId('bag');
 const storageKey = 'miralu-bag-v1';
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Buscador: cada palabra debe calzar con el comienzo de alguna palabra del producto, sin tildes ni plurales.
+const searchIgnored = ['de','del','la','el','los','las','un','una','con','para','en','y'];
+function searchTerms(text) {
+  return normalize(text).split(/[^a-z0-9]+/).filter(word => word && !searchIgnored.includes(word)).map(word => {
+    const single = word.length > 3 ? word.replace(/([lrndz])es$|s$/, '$1') : word;
+    return single.length > 4 ? single.replace(/[ao]$/, '') : single;
+  });
+}
+function matchesSearch(product, terms) {
+  const words = normalize([product.name, product.category, product.materialType, product.material, product.description].filter(Boolean).join(' ')).split(/[^a-z0-9]+/);
+  return terms.every(term => words.some(word => word.startsWith(term)));
+}
 let currentCategory = 'Todo';
+let currentMaterial = '';
+// Categorías fijas de la tienda: siempre visibles, también en el celular, aunque una esté vacía.
+const shopCategories = ['Aros', 'Collares', 'Anillos', 'Pulseras', 'Lentes de sol', 'Otros'];
+const materialOptions = ['Acero', 'Plata', 'Oro', 'Otro'];
 const quantities = Object.create(null);
 let toastTimer;
 
@@ -34,13 +50,18 @@ function priceLabel(product,quantity=1) {
 }
 
 function renderCatalog() {
-  document.querySelectorAll('#filters button').forEach(button => {
+  document.querySelectorAll('#filters button[data-category]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.category === currentCategory));
   });
-  const query = normalize(search.value.trim());
+  document.querySelectorAll('#filters button[data-material]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.material === currentMaterial));
+  });
+  const query = search.value.trim();
+  const terms = searchTerms(query);
   const products = catalog.filter(product =>
     (currentCategory === 'Todo' || product.category === currentCategory) &&
-    normalize(`${product.name} ${product.category} ${product.description}`).includes(query)
+    (!currentMaterial || product.materialType === currentMaterial) &&
+    matchesSearch(product, terms)
   );
   byId('results').textContent = `${products.length} productos encontrados`;
   byId('products').innerHTML = products.map(product => `
@@ -50,12 +71,12 @@ function renderCatalog() {
       </button>
       <button type="button" class="product-view" data-detail="${product.id}" aria-label="Ver ficha de ${escapeHtml(product.name)}">Ver</button>
       <div class="product-info">
-        <div><p class="product-category">${product.category}${product.sample ? ' · Muestra' : ''}</p><h3><button type="button" class="name" data-detail="${product.id}">${escapeHtml(product.name)}</button></h3>
+        <div><p class="product-category">${escapeHtml(product.category)}${product.materialType ? ' · ' + escapeHtml(product.materialType) : ''}${product.sample ? ' · Muestra' : ''}</p><h3><button type="button" class="name" data-detail="${product.id}">${escapeHtml(product.name)}</button></h3>
         <p class="product-price">${priceLabel(product)}</p></div>
         <button type="button" class="add" data-add="${product.id}" ${product.stock ? '' : 'disabled'} aria-label="Agregar ${escapeHtml(product.name)} al carrito">${product.stock ? '+' : 'Agotado'}</button>
       </div>
     </article>
-  `).join('') || '<p>No encontramos accesorios con esa búsqueda.</p>';
+  `).join('') || `<div class="empty"><p>${query ? `No encontramos accesorios con «${escapeHtml(query)}»${currentMaterial ? ' en ' + escapeHtml(currentMaterial) : ''}.` : currentMaterial ? 'No hay accesorios con esos filtros.' : 'Pronto habrá productos en esta categoría.'}</p><button type="button" class="show-all" data-show-all>Ver todos los accesorios</button></div>`;
 }
 
 function renderBag() {
@@ -94,6 +115,7 @@ function changeQuantity(id, step) {
     // Browser storage is optional.
   }
   renderBag();
+  document.dispatchEvent(new Event('miralu:bag'));
   return true;
 }
 
@@ -101,8 +123,11 @@ const measuringTips = {
   Collares:'Mide un collar que ya uses de extremo a extremo, con el cierre abierto. Así puedes comparar dónde caería el dije.',
   Anillos:'Mide el diámetro interior de un anillo que te quede bien. Apoya la regla de borde interior a borde interior.',
   Aros:'Compara el diámetro exterior con una argolla que ya uses para estimar cuánto sobresale del lóbulo.',
-  Pulseras:'Rodea la muñeca con una cinta flexible y compara ese contorno con el largo de una pulsera que te resulte cómoda.'
+  Pulseras:'Rodea la muñeca con una cinta flexible y compara ese contorno con el largo de una pulsera que te resulte cómoda.',
+  'Lentes de sol':'Mide el ancho total de unos lentes que te queden bien, de bisagra a bisagra, y compáralo con el ancho de la ficha.',
+  Accesorios:'Compara las medidas de la ficha con un accesorio parecido que ya uses.'
 };
+const defaultMeasuringTip = 'Compara las medidas de la ficha con una pieza parecida que ya uses. Si tienes dudas, consúltanos por Instagram.';
 
 function showDetail(product) {
   const views = [{image:product.image,label:'Producto',alt:product.name}];
@@ -143,11 +168,11 @@ function showDetail(product) {
       <div><p>${escapeHtml(product.description)}</p><p class="price">${priceLabel(product)}</p>
         ${specs ? '<p class="sample-label">Datos técnicos de ejemplo</p>' : ''}
         <dl class="specifications">
-          <dt>Material</dt><dd>${escapeHtml(product.material || specs?.material || 'Por confirmar')}</dd>
+          <dt>Material</dt><dd>${escapeHtml(product.material || specs?.material || product.materialType || 'Por confirmar')}</dd>
           <dt>Medidas</dt><dd>${escapeHtml(product.measurements || specs?.measurements || 'Por confirmar')}</dd>
           ${specs ? `<dt>${escapeHtml(specs.extraLabel)}</dt><dd>${escapeHtml(specs.extra)}</dd>` : ''}
         </dl>
-        <details class="product-help"><summary>Cómo revisar las medidas</summary><p>${measuringTips[product.category]}</p></details>
+        <details class="product-help"><summary>Cómo revisar las medidas</summary><p>${measuringTips[product.category] || defaultMeasuringTip}</p></details>
         <details class="product-help"><summary>Despacho y cambios</summary><p>Las condiciones para pedidos en la web están pendientes. <a href="https://www.instagram.com/miralu.design/">Consulta por Instagram</a>.</p></details>
         <button type="button" class="primary" data-add="${product.id}" ${product.stock ? '' : 'disabled'}>${product.stock ? 'Agregar al carrito' : 'Agotado'}</button>
       </div>
@@ -180,11 +205,23 @@ function showDetail(product) {
 document.addEventListener('click', event => {
   const control = event.target.closest('button, a');
   if (!control) return;
-  const {category, detail: detailId, add, id, step} = control.dataset;
+  const {category, detail: detailId, add, id, step, material} = control.dataset;
+  if (material !== undefined) {
+    currentMaterial = material;
+    renderCatalog();
+  }
   if (category || control.matches('nav a:first-child')) {
     currentCategory = category || 'Todo';
-    if (control.matches('a')) search.value = '';
+    if (control.matches('a')) currentMaterial = '';
+    search.value = '';
     renderCatalog();
+  }
+  if (control.matches('[data-show-all]')) {
+    currentCategory = 'Todo';
+    currentMaterial = '';
+    search.value = '';
+    renderCatalog();
+    document.querySelector('#filters button')?.focus();
   }
   if (detailId) showDetail(catalog.find(product => product.id === detailId));
   if (add) {
@@ -201,7 +238,14 @@ document.addEventListener('click', event => {
   }
 });
 
-search.addEventListener('input', renderCatalog);
+// Buscar recorre toda la tienda: no queda encerrado en la categoría o el material que estaba elegido.
+search.addEventListener('input', () => {
+  if (search.value.trim()) {
+    currentCategory = 'Todo';
+    currentMaterial = '';
+  }
+  renderCatalog();
+});
 byId('open-bag').addEventListener('click', () => {
   bag.showModal();
 });
@@ -210,10 +254,12 @@ async function refreshCatalog() {
   if (!response.ok) throw new Error('No pudimos cargar el catálogo.');
   catalog = await response.json();
   byId('collection-note').textContent = catalog.some(product=>product.sample) ? 'Precios en CLP · Las fichas marcadas como muestra son ilustrativas.' : 'Precios en CLP';
-  categories = ['Todo', ...new Set(catalog.map(product => product.category))];
+  categories = ['Todo', ...new Set([...shopCategories, ...catalog.map(product => product.category)])];
+  const materials = materialOptions.filter(type => catalog.some(product => product.materialType === type));
   byId('filters').innerHTML = categories.map(category =>
-    `<button type="button" data-category="${category}" aria-pressed="false">${category}</button>`
-  ).join('');
+    `<button type="button" data-category="${escapeHtml(category)}" aria-pressed="false">${escapeHtml(category)}</button>`
+  ).join('') + (materials.length ? `<span class="filter-break" role="presentation"></span>` +
+    ['', ...materials].map(type => `<button type="button" data-material="${type}" aria-pressed="false">${type || 'Todo material'}</button>`).join('') : '');
   renderCatalog();
   renderBag();
 }

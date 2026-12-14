@@ -1,0 +1,6 @@
+# Mismos finales de línea en Windows y en internet: el armado y las pruebas leen el código como texto.
+* text=auto eol=lf
+# Licencia de terceros: se conserva tal como la entrega su autor.
+dist/dm-sans-license.txt -text
+# Los archivos .cmd de Windows necesitan sus propios finales de línea.
+*.cmd text eol=crlf

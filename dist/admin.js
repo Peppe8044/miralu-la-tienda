@@ -116,6 +116,10 @@ async function start() {
   el('auth-description').textContent = descriptions[authMode];
   el('login-button').textContent = recovery ? 'Guardar acceso nuevo' : canSetup ? 'Crear cuenta' : 'Entrar';
   form.elements.password.autocomplete = authMode==='login' ? 'current-password' : 'new-password';
+  const askCode = Boolean(session.setupCode) && (canSetup || canRecover);
+  el('setup-code').hidden = !askCode;
+  form.elements.setupCode.disabled = !askCode;
+  form.elements.setupCode.required = askCode;
   el('confirm-password').hidden = !canRecover;
   form.elements.passwordConfirmation.disabled = !canRecover;
   form.elements.passwordConfirmation.required = canRecover;
@@ -136,7 +140,8 @@ el('login').addEventListener('submit',async event=>{
     if (mode==='recover' && form.elements.passwordConfirmation.value!==password) {
       throw new Error('Las contraseñas no coinciden.');
     }
-    await api(mode,'POST',{username,password});
+    const setupCode = form.elements.setupCode.disabled ? undefined : form.elements.setupCode.value;
+    await api(mode,'POST',{username,password,setupCode});
     form.reset();
     if (mode==='recover') window.history.replaceState(null,'','/admin');
     await start();
@@ -280,7 +285,7 @@ function openProductEditor(product) {
   el('catalog-title').textContent = create ? 'Nuevo producto' : 'Editar '+product.name;
   el('catalog-submit').textContent = create ? 'Guardar producto' : 'Guardar ficha';
   if (product) {
-    for(const field of ['name','description','material','measurements','basePrice','discount']) {
+    for(const field of ['name','description','material','measurements','basePrice','discount','materialType']) {
       productForm.elements.namedItem(field).value = product[field];
     }
   } else {
@@ -357,6 +362,7 @@ async function catalogPayload(fields,product) {
     body.threshold = fields.threshold.valueAsNumber;
   }
   for(const field of ['name','description','material','measurements']) body[field] = fields.namedItem(field).value;
+  body.materialType = fields.namedItem('materialType').value;
   if (!body.name.trim()) throw new Error('Escribe el nombre del producto.');
   for(let i=1;i<=3;i++) {
     const input = fields['file'+i];

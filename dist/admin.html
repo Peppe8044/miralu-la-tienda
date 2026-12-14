@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Inventario | Miralú</title>
+  <title>Panel | Miralú</title>
   <link rel="icon" href="/logo.jpg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/admin.css">
   <script defer src="/admin.js"></script>
+  <script defer src="/admin-orders.js"></script>
+  <script defer src="/admin-sales.js"></script>
 </head>
 <body>
 <header class="bar">
@@ -22,6 +24,7 @@
     <form id="login" hidden>
       <label>Usuario<input name="username" autocomplete="username" minlength="3" maxlength="40" required></label>
       <label>Contraseña<input type="password" name="password" autocomplete="current-password" minlength="15" maxlength="128" required></label>
+      <label id="setup-code" hidden>Código de configuración<input type="password" name="setupCode" autocomplete="off" maxlength="256" disabled></label>
       <label id="confirm-password" hidden>Repite la contraseña<input type="password" name="passwordConfirmation" autocomplete="new-password" minlength="15" maxlength="128" disabled></label>
       <button class="primary" id="login-button">Entrar</button>
     </form>
@@ -30,7 +33,44 @@
     <p id="login-status" role="status"></p>
   </section>
   <section id="dashboard" hidden>
-    <div class="dashboard-head"><div><h1>Inventario</h1><p>Stock, precios y fichas por SKU</p></div><button class="plain" id="logout" type="button">Cerrar sesión</button></div>
+    <div class="dashboard-head"><div><h1>Panel de Miralú</h1><p>Ventas, clientas, productos y pedidos</p></div><button class="plain" id="logout" type="button">Cerrar sesión</button></div>
+    <nav class="panel-nav" aria-label="Secciones del panel"><a href="#ventas">Ventas</a><a href="#carritos">Compras sin terminar</a><a href="#inventario">Productos e inventario</a><a href="#pedidos">Pedidos</a><a href="#correos">Correos</a><a href="#datos">Datos de la tienda</a></nav>
+    <section id="ventas" aria-labelledby="sales-title">
+      <h2 class="admin-heading" id="sales-title">Compras y ventas</h2>
+      <div class="tools">
+        <label>Período<select id="sales-period"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select></label>
+        <button class="plain" id="reload-sales" type="button">Actualizar</button>
+        <a class="plain" id="sales-csv" href="/api/admin/reports?days=30&amp;format=csv" download>Descargar pedidos para Excel</a>
+      </div>
+      <p id="sales-status" role="status"></p>
+      <div class="metrics" id="sales-metrics" aria-live="polite"></div>
+      <div class="sales-grid">
+        <figure class="sales-card" aria-labelledby="chart-title">
+          <figcaption id="chart-title">Ventas por día (CLP)</figcaption>
+          <div id="sales-chart"></div>
+          <details><summary>Ver los números por día</summary><div class="table-scroll"><table><thead><tr><th>Día</th><th>Ventas</th><th>Pedidos</th></tr></thead><tbody id="daily-rows"></tbody></table></div></details>
+        </figure>
+        <div class="sales-card">
+          <h3>Lo más vendido</h3>
+          <table><thead><tr><th>Producto</th><th>Unidades</th><th>Ventas</th></tr></thead><tbody id="top-rows"></tbody></table>
+        </div>
+      </div>
+      <p class="field-hint">Una venta es un pedido con el pago confirmado y cuenta el día en que lo confirmaste. No incluye pedidos cancelados ni reservas vencidas. El total incluye el envío cobrado.</p>
+    </section>
+    <section id="carritos" aria-labelledby="carts-title">
+      <h2 class="admin-heading" id="carts-title">Compras sin terminar</h2>
+      <p>Clientas con cuenta que aceptaron que les escribas y dejaron productos en el carrito. Los mensajes no se envían solos: ábrelos, revísalos y envíalos tú.</p>
+      <div class="tools">
+        <label>Sin cambios hace más de<select id="carts-hours"><option value="1">1 hora</option><option value="24" selected>1 día</option><option value="72">3 días</option></select></label>
+        <button class="plain" id="reload-carts" type="button">Actualizar</button>
+      </div>
+      <p id="carts-status" role="status"></p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Clienta</th><th>Productos</th><th>Total</th><th>Último cambio</th><th>Seguimiento</th><th>Acciones</th></tr></thead>
+        <tbody id="cart-rows"></tbody>
+      </table></div>
+    </section>
+    <h2 class="admin-heading" id="inventario">Productos e inventario</h2>
     <div class="metrics" id="metrics" aria-live="polite"></div>
     <div class="tools">
       <label>Buscar<input id="stock-search" type="search" placeholder="Nombre o SKU"></label>
@@ -49,6 +89,44 @@
       <thead><tr><th>Fecha</th><th>SKU</th><th>Stock</th><th>Mínimo</th><th>Motivo</th><th>Usuario</th></tr></thead>
       <tbody id="movement-rows"></tbody>
     </table></div>
+    <h2 class="admin-heading" id="pedidos">Pedidos</h2>
+    <div class="tools">
+      <label>Estado<select id="order-filter"><option value="">Todos</option></select></label>
+      <button class="plain" id="reload-orders" type="button">Actualizar</button>
+    </div>
+    <p id="orders-status" role="status"></p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th>Productos</th><th>Total</th><th>Entrega</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody id="order-rows"></tbody>
+    </table></div>
+    <h2 class="admin-heading" id="correos">Correos por enviar</h2>
+    <p id="emails-note"></p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Pedido</th><th>Para</th><th>Asunto</th><th>Acciones</th></tr></thead>
+      <tbody id="email-rows"></tbody>
+    </table></div>
+    <h2 class="admin-heading" id="datos">Datos de la tienda</h2>
+    <form id="shop-form" class="shop-form">
+      <fieldset><legend>Datos para transferencias (se muestran al confirmar un pedido)</legend>
+        <label>Banco<input name="bank" maxlength="60"></label>
+        <label>Tipo de cuenta<input name="accountType" maxlength="40"></label>
+        <label>Número de cuenta<input name="accountNumber" maxlength="40" autocomplete="off"></label>
+        <label>Titular<input name="holder" maxlength="80"></label>
+        <label>RUT<input name="rut" maxlength="20"></label>
+        <label>Correo para comprobantes (opcional)<input name="bankEmail" type="email" maxlength="120"></label>
+      </fieldset>
+      <fieldset><legend>Pedidos y contacto</legend>
+        <label>Horas de reserva mientras llega la transferencia<input name="reservationHours" type="number" min="1" max="168" required></label>
+        <label>Correo donde avisarte de cada pedido nuevo<input name="notifyEmail" type="email" maxlength="160"></label>
+        <label>WhatsApp de la tienda (con código de país)<input name="whatsapp" inputmode="tel" maxlength="20" placeholder="+56 9 1234 5678"></label>
+      </fieldset>
+      <fieldset><legend>Formas de entrega</legend>
+        <div id="shipping-rows"></div>
+        <button class="plain" id="add-shipping" type="button">Agregar forma de entrega</button>
+      </fieldset>
+      <button class="primary">Guardar datos de la tienda</button>
+      <p id="shop-status" role="status"></p>
+    </form>
   </section>
 </main>
 <dialog id="adjust" aria-labelledby="adjust-title">
@@ -69,7 +147,7 @@
       <legend>Identificación y stock inicial</legend>
       <div class="field-pair">
         <label>SKU<input name="sku" minlength="2" maxlength="40" pattern="[a-z0-9][a-z0-9\x2D]{1,39}" required placeholder="ej. collar-perla"></label>
-        <label>Categoría<select name="category" required><option value="">Seleccionar</option><option>Collares</option><option>Anillos</option><option>Aros</option><option>Pulseras</option><option>Accesorios</option></select></label>
+        <label>Categoría<select name="category" required><option value="">Seleccionar</option><option>Aros</option><option>Collares</option><option>Anillos</option><option>Pulseras</option><option>Lentes de sol</option><option>Otros</option></select></label>
       </div>
       <div class="field-pair">
         <label>Stock inicial<input name="stock" type="number" min="0" max="9999" value="0" required></label>
@@ -84,6 +162,8 @@
     </div>
     <output id="catalog-preview"></output>
     <label>Nombre del producto<input name="name" maxlength="80" required></label>
+    <label>Tipo de material<select name="materialType"><option value="">Sin indicar</option><option>Acero</option><option>Plata</option><option>Oro</option><option>Otro</option></select></label>
+    <p class="field-hint">Cada producto tiene un solo material. Si el mismo modelo existe en plata y en oro, crea dos productos.</p>
     <label>Descripción<textarea name="description" rows="3" maxlength="750"></textarea></label>
     <div class="field-pair">
       <label>Material<input name="material" maxlength="160" placeholder="Ej. acero inoxidable"></label>

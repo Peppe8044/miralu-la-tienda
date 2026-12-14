@@ -19,6 +19,14 @@ function equivalent(a,b) {
   return mismatch === 0;
 }
 
+// En Cloudflare no existe la cabecera de ChatGPT: la dueña usa un código secreto
+// (MIRALU_SETUP_CODE, 24 caracteres o más) para crear o restablecer el acceso.
+const setupCodeMode = env => typeof env.MIRALU_SETUP_CODE==='string' && env.MIRALU_SETUP_CODE.length>=24;
+async function setupCodeMatches(code, env) {
+  if (!setupCodeMode(env) || typeof code!=='string' || code.length>256) return false;
+  return equivalent(await digest(code), await digest(env.MIRALU_SETUP_CODE));
+}
+
 function isOwner(request, env) {
   const email = request.headers.get('oai-authenticated-user-email')?.toLowerCase().trim();
   return Boolean(request.headers.get('oai-authenticated-user-id') && email &&
@@ -41,8 +49,8 @@ async function adminAuth(request, env, url) {
   const db = env.DB;
   if (path === '/api/admin/session' && request.method === 'GET') {
     const account = await db.prepare('SELECT username FROM inventory_admin WHERE id=1').first();
-    const owner = isOwner(request,env);
-    return json({admin:Boolean(await getAdmin(request,db)),setup:!account && owner,configured:Boolean(account),recover:Boolean(account) && owner});
+    const owner = isOwner(request,env) || setupCodeMode(env);
+    return json({admin:Boolean(await getAdmin(request,db)),setup:!account && owner,configured:Boolean(account),recover:Boolean(account) && owner,setupCode:setupCodeMode(env)});
   }
   if (!['/api/admin/setup','/api/admin/login','/api/admin/logout','/api/admin/recover'].includes(path)) return null;
   if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) {
@@ -55,11 +63,11 @@ async function adminAuth(request, env, url) {
   }
   const setup = path.endsWith('/setup');
   const recovery = path.endsWith('/recover');
-  if ((setup || recovery) && !isOwner(request,env)) {
-    return json({message:'Verifica tu cuenta propietaria con ChatGPT.'},403);
-  }
   if (!env.MIRALU_PASSWORD_PEPPER) return json({message:'Acceso administrativo no disponible.'},503);
   const body = await request.json().catch(()=>null);
+  if ((setup || recovery) && !isOwner(request,env) && !(await setupCodeMatches(body?.setupCode,env))) {
+    return json({message:setupCodeMode(env) ? 'El código de configuración no es correcto.' : 'Verifica tu cuenta propietaria con ChatGPT.'},403);
+  }
   const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : '';
   const password = typeof body?.password === 'string' ? body.password : '';
   if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username) || password.length < 15 || password.length > 128) {

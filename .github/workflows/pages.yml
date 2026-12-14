@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: node --test
       - uses: actions/configure-pages@v5
       - run: node scripts/build-pages.mjs
       - uses: actions/upload-pages-artifact@v3

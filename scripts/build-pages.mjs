@@ -1,11 +1,11 @@
 import {cp,mkdir,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 
-const output = 'pages';
+const output = process.argv[2] ?? 'pages';
 const apiOrigin = 'https://miralu-la-tienda.goldkey4.chatgpt.site';
 await rm(output,{recursive:true,force:true});
 await mkdir(output);
 for (const name of await readdir('dist')) {
-  if (/\.(?:webp|jpg|woff|txt)$/.test(name) || ['shop.js','extras.js'].includes(name)) {
+  if (/\.(?:webp|jpg|woff|txt)$/.test(name) || ['shop.js','order.js','checkout.js','chatbot.js','extras.js','account.js'].includes(name)) {
     await cp('dist/'+name,output+'/'+name);
   }
 }

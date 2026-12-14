@@ -1,0 +1,35 @@
+# Configuración para publicar en Cloudflare Workers (plan gratis).
+# NO se ha desplegado. El despliegue real requiere la aprobación de la dueña.
+# Los secretos se cargan con `wrangler secret put NOMBRE`, nunca en este archivo.
+name = "miralu"
+main = "dist/server/index.js"
+compatibility_date = "2026-12-01"
+
+[build]
+command = "node scripts/build.mjs"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "miralu"
+database_id = "REEMPLAZAR_CON_EL_ID_QUE_ENTREGA_WRANGLER"
+migrations_dir = "drizzle"
+
+# Fotos subidas desde el panel. Opcional: R2 pide activar una suscripción en
+# Cloudflare (gratis hasta 10 GB, pero el alta puede pedir medio de pago).
+# Sin R2, el panel funciona con enlaces https a las fotos.
+# [[r2_buckets]]
+# binding = "PRODUCT_PHOTOS"
+# bucket_name = "miralu-fotos"
+
+# Libera reservas vencidas aunque nadie visite la tienda.
+[triggers]
+crons = ["*/30 * * * *"]
+
+[vars]
+SHOP_ORIGIN = "https://www.miralu.cl"
+# MAIL_FROM = "Miralú <pedidos@miralu.cl>"   # activar junto con RESEND_API_KEY
+
+# Secretos (se cargan aparte):
+#   MIRALU_PASSWORD_PEPPER  texto aleatorio largo
+#   MIRALU_SETUP_CODE       código de 24+ caracteres para crear el acceso al panel
+#   RESEND_API_KEY          solo si se envían correos automáticos

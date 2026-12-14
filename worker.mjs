@@ -29,7 +29,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-    const publicPath = ['/api/catalog','/api/checkout'].includes(path);
+    const publicPath = ['/api/catalog','/api/checkout','/api/shop','/api/orders','/api/orders/lookup'].includes(path);
+    const accountPath = path==='/api/account' || path.startsWith('/api/account/');
     const pagesOrigin = 'https://peppe8044.github.io';
     const cors = publicPath && request.headers.get('Origin')===pagesOrigin;
     const withCors = response => {
@@ -43,16 +44,34 @@ export default {
       if (path==='/api/admin/photos') return await adminPhoto(request,env,url);
       if (cors && request.method==='OPTIONS') {
         return withCors(new Response(null,{status:204,headers:{
-          'Access-Control-Allow-Methods':path==='/api/catalog' ? 'GET, OPTIONS' : 'POST, OPTIONS',
+          'Access-Control-Allow-Methods':['/api/catalog','/api/shop'].includes(path) ? 'GET, OPTIONS' : 'POST, OPTIONS',
           'Access-Control-Allow-Headers':'Content-Type'
         }}));
       }
-      if (path === '/api/catalog' && request.method === 'GET') return withCors(json(await catalogProducts(env.DB)));
+      if (path === '/api/catalog' && request.method === 'GET') {
+        await releaseExpiredOrders(env,url.origin);
+        return withCors(json(await catalogProducts(env.DB)));
+      }
+      if (path === '/api/shop' && request.method === 'GET') return withCors(json(publicShop(await shopSettings(env.DB),env)));
+      if (path === '/api/orders' && request.method === 'POST') {
+        const response = await createOrder(request,env,url);
+        if (response.status===201) await deliverOutbox(env).catch(()=>{});
+        return withCors(response);
+      }
+      if (path === '/api/orders/lookup' && request.method === 'POST') return withCors(await lookupOrder(request,env,url));
+      if (accountPath) return await customerAccount(request,env,url);
       if (path.startsWith('/api/admin/')) {
         const auth = await adminAuth(request,env,url);
         if (auth) return auth;
       }
       if (path === '/api/admin/publication' || path === '/api/admin/promotions') return await scheduleAdmin(request,env,url);
+      if (path === '/api/admin/reports') return await adminReports(request,env,url);
+      if (path === '/api/admin/carts') return await adminCarts(request,env,url);
+      if (['/api/admin/orders','/api/admin/shop','/api/admin/emails'].includes(path)) {
+        const response = await adminOrders(request,env,url);
+        if (request.method==='PUT' && response.ok) await deliverOutbox(env).catch(()=>{});
+        return response;
+      }
       if (path === '/api/admin/catalog' || path === '/api/admin/catalog/discounts') return await adminCatalog(request,env,url);
       if (path === '/api/checkout' && request.method === 'POST') {
         const payload = await request.json().catch(()=>null);
@@ -100,5 +119,12 @@ export default {
     } catch {
       return withCors(json({message:'El servicio no está disponible en este momento.'},503));
     }
+  },
+  // Cloudflare Workers puede llamarlo con un Cron Trigger. Si la plataforma no lo usa, las reservas vencidas
+  // se liberan igual en la siguiente visita al catálogo, al panel o a un pedido.
+  async scheduled(event, env) {
+    await releaseExpiredOrders(env,env.SHOP_ORIGIN || 'https://miralu-la-tienda.goldkey4.chatgpt.site');
+    await deliverOutbox(env);
+    await forgetOldCarts(env.DB);
   }
 };

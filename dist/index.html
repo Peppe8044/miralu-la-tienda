@@ -4,16 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Explora collares, anillos, aros y pulseras de Miralú, L’Atelier des Couleurs.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; font-src 'self'; connect-src 'self' https://miralu-la-tienda.goldkey4.chatgpt.site; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Miralú | L’Atelier des Couleurs</title>
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_CL">
+<meta property="og:site_name" content="Miralú">
+<meta property="og:title" content="Miralú | L’Atelier des Couleurs">
+<meta property="og:description" content="Collares, anillos, aros y pulseras de Miralú.">
+<meta property="og:image" content="https://miralu-la-tienda.goldkey4.chatgpt.site/atelier-pulseras.webp">
+<meta property="og:image:alt" content="Pulseras de cuentas con dijes de corazón">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="/logo.jpg">
 <script defer src="/shop.js"></script>
+<script defer src="/order.js"></script>
+<script defer src="/checkout.js"></script>
+<script defer src="/chatbot.js"></script>
 <script defer src="/extras.js"></script>
+<script defer src="/account.js"></script>
 </head>
 <body>
 <header class="bar">
   <a class="brand" href="#inicio"><img src="/logo.jpg" alt="" width="54" height="54"><span>Miralú<small>L’Atelier des Couleurs</small></span></a>
-  <nav aria-label="Navegación principal"><a href="#coleccion">Colección</a><a href="#coleccion" data-category="Collares">Collares</a><a href="#coleccion" data-category="Anillos">Anillos</a><a href="#coleccion" data-category="Aros">Aros</a><a href="#instagram">En Instagram</a></nav>
+  <nav aria-label="Navegación principal"><a href="#coleccion">Colección</a><a href="#coleccion" data-category="Aros">Aros</a><a href="#coleccion" data-category="Collares">Collares</a><a href="#coleccion" data-category="Anillos">Anillos</a><a href="#coleccion" data-category="Pulseras">Pulseras</a><a href="#coleccion" data-category="Lentes de sol">Lentes de sol</a><a href="#coleccion" data-category="Otros">Otros</a><a href="#instagram">En Instagram</a><a href="#pedido" id="open-order-status">Mi pedido</a></nav>
+  <button class="bag-button account-button" id="open-account" type="button">Mi cuenta</button>
   <button class="bag-button" id="open-bag" type="button"><span class="bag-icon" aria-hidden="true"></span> Carrito <span id="count" aria-live="polite">0</span></button>
 </header>
 <main id="inicio">
@@ -72,11 +86,25 @@
 <button type="button" class="primary chat-launch" id="open-chat">Chat con Miralú</button>
 <dialog id="chat" aria-labelledby="chat-title">
   <div class="dialog-head"><h2 id="chat-title">Chat con Miralú</h2><form method="dialog"><button class="close" aria-label="Cerrar chat">×</button></form></div>
-  <div id="messages" class="messages" role="log" aria-live="polite"><p>¡Hola! Puedo ayudarte a buscar accesorios, revisar stock y entender el carrito.</p></div>
-  <div class="chat-options"><button type="button" data-question="¿Qué productos tienen?">Productos</button><button type="button" data-question="¿Cómo funciona el carrito?">Compras</button><button type="button" data-question="¿Cómo hacen los envíos?">Envíos</button></div>
+  <div id="messages" class="messages" role="log" aria-live="polite"><p>¡Hola! Soy el asistente automático de Miralú. Puedo ayudarte a encontrar accesorios y resolver dudas de precios, envíos, pagos y pedidos.</p></div>
+  <div class="chat-options"><button type="button" data-question="¿Qué productos tienen?">Productos</button><button type="button" data-question="¿Cómo funciona el carrito?">Compras</button><button type="button" data-question="¿Cómo hacen los envíos?">Envíos</button><button type="button" data-question="¿Cómo puedo pagar?">Pagos</button><button type="button" data-question="¿Cuál es el estado de mi pedido?">Mi pedido</button><button type="button" data-question="Quiero hablar con una persona">Hablar con una persona</button></div>
   <form id="chat-form"><input id="chat-input" aria-label="Tu mensaje" placeholder="Escribe tu pregunta" required maxlength="200"><button class="primary">Enviar</button></form>
   <a class="contact" href="https://www.instagram.com/miralu.design/">Contactar por Instagram</a>
 </dialog>
+<dialog id="order-status" aria-labelledby="order-status-title">
+  <div class="dialog-head"><h2 id="order-status-title">Estado de tu pedido</h2><form method="dialog"><button class="close" aria-label="Cerrar estado del pedido">×</button></form></div>
+  <form id="order-lookup" class="order-form">
+    <label>Número de pedido<input name="number" required placeholder="MIR-XXXXXX" maxlength="10" autocapitalize="characters"></label>
+    <label>Correo con que compraste<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
+    <button class="primary">Buscar pedido</button>
+  </form>
+  <div id="order-result" aria-live="polite"></div>
+</dialog>
+<dialog id="account" aria-labelledby="account-title">
+  <div class="dialog-head"><h2 id="account-title">Mi cuenta</h2><form method="dialog"><button class="close" aria-label="Cerrar mi cuenta">×</button></form></div>
+  <div id="account-body"></div>
+</dialog>
+<a class="whatsapp-launch" id="whatsapp-link" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a>
 <div class="toast" id="toast" role="status"></div>
 </body>
 </html>
