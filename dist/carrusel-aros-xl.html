@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Vista previa: carrusel aros XL · Miralú</title>
+<link rel="icon" href="./logo.jpg">
+<style>
+@font-face{font-family:"Playfair Display";src:url("./display.woff") format("woff");font-display:swap;font-weight:400}
+@font-face{font-family:"Playfair Display";src:url("./display-italic.woff") format("woff");font-display:swap;font-weight:400;font-style:italic}
+@font-face{font-family:"DM Sans";src:url("./body.woff") format("woff");font-display:swap;font-weight:400}
+@font-face{font-family:"DM Sans";src:url("./body-bold.woff") format("woff");font-display:swap;font-weight:700}
+:root{--fucsia:#c91449;--rosa:#f04476;--naranja:#f47832;--amarillo:#f6c83f;--oliva:#8e9a44;--lila:#a88ac6;--crema:#f8e9d6;--ink:#271c24;--muted:#6a5260;--line:#e4d4d9;--base:#fffcf7;--serif:"Playfair Display",Georgia,serif;--sans:"DM Sans",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:1rem/1.55 var(--sans)}
+a{color:inherit}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 6%;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:10px;font:400 1.7rem/1 var(--serif);color:#8f1947;text-decoration:none}
+.brand img{width:44px;height:44px;border-radius:50%}
+.top>a:last-child{font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+main{max-width:1180px;margin:auto;padding:34px 5% 70px}
+.notice{background:#fbe7ee;border:1px solid #f3c2d3;padding:12px 16px;border-radius:6px;font-size:.95rem;margin-bottom:28px}
+h1{font:400 clamp(2rem,4vw,2.9rem)/1.05 var(--serif);margin:0 0 6px;letter-spacing:-.03em}
+.intro{color:var(--muted);margin:0 0 30px}
+.layout{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:40px;align-items:start}
+/* Publicación estilo Instagram */
+.post{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.post-head{display:flex;align-items:center;gap:10px;padding:10px 14px;font-weight:700;font-size:.92rem}
+.post-head img{width:32px;height:32px;border-radius:50%}
+.viewport{position:relative}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.track::-webkit-scrollbar{display:none}
+.track .slide{flex:0 0 100%;scroll-snap-align:start}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:#fffffff0;box-shadow:0 2px 8px #0003;font:400 1.4rem/1 var(--sans);cursor:pointer;display:grid;place-items:center}
+.arrow.prev{left:10px}.arrow.next{right:10px}
+.arrow[disabled]{opacity:0;pointer-events:none}
+.counter{position:absolute;top:10px;right:10px;background:#000a;color:#fff;font-size:.78rem;padding:3px 9px;border-radius:12px}
+.dots{display:flex;justify-content:center;gap:5px;padding:12px 0 4px}
+.dots span{width:7px;height:7px;border-radius:50%;background:#d6cdd2}
+.dots span.on{background:#3b8ff0}
+.caption{padding:6px 14px 16px;font-size:.93rem;white-space:pre-line}
+.caption b{margin-right:4px}
+.caption .tags{color:#1d4f91}
+/* Lámina */
+.slide{position:relative;aspect-ratio:1;container-type:inline-size;overflow:hidden;display:flex;flex-direction:column;padding:7cqw 7cqw 6cqw;gap:4.5cqw}
+.slide .num{position:absolute;top:3cqw;left:3.5cqw;font:700 2.6cqw/1 var(--sans);letter-spacing:.1em;opacity:.7}
+.slide p{margin:0;font:400 6.4cqw/1.12 var(--serif);letter-spacing:-.02em;text-wrap:balance}
+.slide figure{margin:0;flex:1;min-height:0;border-radius:3cqw;overflow:hidden;position:relative}
+.slide figure img{width:100%;height:100%;object-fit:cover;display:block}
+.slide figure.logo{background:transparent;display:grid;place-items:center}
+.slide figure.logo img{width:auto;height:100%;object-fit:contain}
+.slide .falta{display:grid;place-items:center;text-align:center;border:.5cqw dashed currentColor;background:#ffffff38;padding:5cqw;font:700 3.6cqw/1.35 var(--sans)}
+.slide .falta small{display:block;font-weight:400;font-size:3.2cqw;margin-top:1.5cqw}
+.slide .tag{position:absolute;bottom:2.5cqw;left:2.5cqw;background:#000000a0;color:#fff;font:400 2.5cqw/1 var(--sans);padding:1.2cqw 2cqw;border-radius:2cqw}
+.light{color:#fff}.dark{color:var(--ink)}
+.bg-fucsia{background:var(--fucsia)}.bg-crema{background:var(--crema)}.bg-amarillo{background:var(--amarillo)}.bg-rosa{background:var(--rosa)}.bg-naranja{background:var(--naranja)}.bg-lila{background:var(--lila)}.bg-oliva{background:var(--oliva)}
+/* Panel lateral */
+aside h2{font:400 1.6rem/1.1 var(--serif);margin:0 0 12px}
+aside section+section{margin-top:28px}
+.products{list-style:none;margin:0;padding:0}
+.products li{padding:10px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.products li strong{display:inline-block;min-width:88px}
+.products .price{float:right;font-weight:700}
+.copy-box{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px;white-space:pre-line;font-size:.93rem}
+.copy-btn{margin-top:10px;border:1px solid #8f1947;background:#8f1947;color:#fff;padding:8px 16px;border-radius:3px;font:700 .9rem var(--sans);cursor:pointer}
+.missing{margin:0;padding-left:18px;font-size:.93rem;color:var(--muted)}
+.source{font-size:.88rem;color:var(--muted)}
+/* Todas las láminas */
+.all{margin-top:56px}
+.all h2{font:400 1.8rem/1.1 var(--serif);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.grid .slide{border-radius:6px}
+footer{border-top:1px solid var(--line);padding:24px 6%;font-size:.88rem;color:var(--muted)}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><img src="./logo.jpg" alt="" width="44" height="44">Miralú</a>
+  <a href="./">Volver a la tienda</a>
+</header>
+<main>
+  <p class="notice"><strong>Vista previa interna.</strong> Esta es la propuesta de carrusel de Instagram del 15 de diciembre de 2026. No está publicada en Instagram y no aparece en el menú de la tienda.</p>
+  <h1>Carrusel: aros XL para el verano</h1>
+  <p class="intro">Siete láminas cuadradas, en el orden en que se verían en Instagram. Desliza o usa las flechas.</p>
+
+  <div class="layout">
+    <article class="post" aria-label="Vista previa de la publicación">
+      <div class="post-head"><img src="./carrusel-aros-xl-logo.webp" alt="" width="32" height="32">miralu.design</div>
+      <div class="viewport">
+        <div class="track" id="track"></div>
+        <button class="arrow prev" id="prev" type="button" aria-label="Lámina anterior">‹</button>
+        <button class="arrow next" id="next" type="button" aria-label="Lámina siguiente">›</button>
+        <span class="counter" id="counter">1/7</span>
+      </div>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <div class="caption"><b>miralu.design</b><span id="caption-text"></span></div>
+    </article>
+
+    <aside>
+      <section>
+        <h2>Piezas del carrusel</h2>
+        <ul class="products">
+          <li><strong>JOY-0373</strong>Aros argollas doradas tulipanes colgantes <span class="price">$15.990</span></li>
+          <li><strong>JOY-0354</strong>Aros corazones piedra fucsia grandes y dorados <span class="price">$11.990</span></li>
+          <li><strong>JOY-0370</strong>Aros sol dorado corazones fucsias grandes <span class="price">$8.290</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Descripción</h2>
+        <div class="copy-box" id="caption-box"></div>
+        <button class="copy-btn" id="copy" type="button">Copiar descripción</button>
+      </section>
+      <section>
+        <h2>Fotos que faltan</h2>
+        <ul class="missing">
+          <li>Lámina 3: foto real de JOY-0373.</li>
+          <li>Lámina 4: foto real de JOY-0354.</li>
+          <li>Lámina 5: foto real de JOY-0370.</li>
+          <li>Lámina 6: foto de los tres aros juntos.</li>
+        </ul>
+        <p class="source">Las láminas 1 y 2 usan imágenes ilustrativas de la carpeta de Drive de la marca; no muestran estas piezas.</p>
+      </section>
+    </aside>
+  </div>
+
+  <section class="all">
+    <h2>Todas las láminas</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<footer>Tendencia: Grazia México, aretes en tendencia verano 2026.</footer>
+
+<script>
+const slides = [
+  {bg:'fucsia', tone:'light', text:'Este verano, los aros hablan fuerte', photo:'./carrusel-aros-xl-portada.webp', alt:'Argollas doradas gruesas, aros flor y accesorios de verano sobre tela crema y rosa', tag:'Imagen ilustrativa (carpeta 3)'},
+  {bg:'crema', tone:'dark', text:'Menos mini, más statement: un solo aro cambia el look', photo:'./carrusel-aros-xl-ambiente.webp', alt:'Fachada con buganvilias fucsia y banderines de colores', tag:'Foto de ambiente (carpeta 4)'},
+  {bg:'amarillo', tone:'dark', text:'Argollas doradas con tulipanes que se mueven contigo', missing:'Falta la foto de JOY-0373', detail:'Aros argollas doradas tulipanes colgantes'},
+  {bg:'rosa', tone:'light', text:'Corazones fucsia XL para no pasar desapercibida', missing:'Falta la foto de JOY-0354', detail:'Aros corazones piedra fucsia grandes y dorados'},
+  {bg:'naranja', tone:'light', text:'Sol dorado y corazones: verano en tus orejas', missing:'Falta la foto de JOY-0370', detail:'Aros sol dorado corazones fucsias grandes'},
+  {bg:'lila', tone:'light', text:'¿Regalo de Navidad? Una pieza única, como quien la recibe', missing:'Falta la foto de los 3 aros juntos', detail:'JOY-0373, JOY-0354 y JOY-0370'},
+  {bg:'oliva', tone:'light', text:'Cada pieza es única. Escríbenos o entra a miralu.cl', photo:'./carrusel-aros-xl-logo.webp', alt:'Logo de Miralú', logo:true}
+];
+const caption = `Este verano los aros vienen en grande 💥 Los modelos XL son los protagonistas de la temporada: basta un par para transformar una polera blanca en un look completo. Elegimos tres favoritos: argollas doradas con tulipanes, corazones fucsia y soles dorados con corazones. Y si andas buscando regalo de Navidad, acuérdate que en Miralu cada pieza es única ✨ Escríbenos por DM o revisa miralu.cl antes de que vuelen.
+#arosxl #arosstatement #tendenciasverano #accesoriosmujer #regalodenavidad #piezaunica #joyaschile #miralu`;
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === 'text') node.textContent = value; else node.setAttribute(key, value);
+  }
+  for (const child of children) node.append(child);
+  return node;
+}
+function slideNode(slide, index) {
+  const figure = slide.photo
+    ? el('figure', slide.logo ? {class:'logo'} : {}, [el('img', {src:slide.photo, alt:slide.alt, loading:index ? 'lazy' : 'eager'}), ...(slide.tag ? [el('span', {class:'tag', text:slide.tag})] : [])])
+    : el('figure', {class:'falta'}, [el('div', {}, [document.createTextNode(slide.missing), el('small', {text:slide.detail})])]);
+  return el('div', {class:`slide bg-${slide.bg} ${slide.tone}`, role:'group', 'aria-label':`Lámina ${index + 1} de ${slides.length}`}, [
+    el('span', {class:'num', text:`${index + 1}/${slides.length}`}),
+    el('p', {text:slide.text}),
+    figure
+  ]);
+}
+const track = document.getElementById('track');
+const grid = document.getElementById('grid');
+const dots = document.getElementById('dots');
+slides.forEach((slide, index) => {
+  track.append(slideNode(slide, index));
+  grid.append(slideNode(slide, index));
+  dots.append(el('span'));
+});
+const [body, tags] = caption.split('\n');
+const captionText = document.getElementById('caption-text');
+captionText.append(document.createTextNode(body + '\n'), el('span', {class:'tags', text:tags}));
+document.getElementById('caption-box').textContent = caption;
+
+const prev = document.getElementById('prev');
+const next = document.getElementById('next');
+const counter = document.getElementById('counter');
+function current() { return Math.round(track.scrollLeft / track.clientWidth); }
+function update() {
+  const index = current();
+  counter.textContent = `${index + 1}/${slides.length}`;
+  [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === index));
+  prev.disabled = index === 0;
+  next.disabled = index === slides.length - 1;
+}
+function go(step) { track.scrollTo({left:(current() + step) * track.clientWidth, behavior:'smooth'}); }
+prev.addEventListener('click', () => go(-1));
+next.addEventListener('click', () => go(1));
+track.addEventListener('scroll', () => requestAnimationFrame(update), {passive:true});
+window.addEventListener('resize', update);
+update();
+
+document.getElementById('copy').addEventListener('click', async event => {
+  try { await navigator.clipboard.writeText(caption); event.target.textContent = 'Copiada'; }
+  catch { event.target.textContent = 'No se pudo copiar'; }
+  setTimeout(() => { event.target.textContent = 'Copiar descripción'; }, 2000);
+});
+</script>
+</body>
+</html>
