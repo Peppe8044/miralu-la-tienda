@@ -50,7 +50,9 @@ h1{font:400 clamp(2rem,4vw,2.9rem)/1.05 var(--serif);margin:0 0 6px;letter-spaci
 .slide figure img{width:100%;height:100%;object-fit:cover;display:block}
 .slide figure.logo{background:transparent;display:grid;place-items:center}
 .slide figure.logo img{width:auto;height:100%;object-fit:contain}
-.slide .falta{display:grid;place-items:center;text-align:center;border:.5cqw dashed currentColor;background:#ffffff38;padding:5cqw;font:700 3.6cqw/1.35 var(--sans)}
+.slide .falta{display:grid;place-items:center;text-align:center;border:.5cqw dashed #d9839f;background:linear-gradient(135deg,#fce4ec 0%,#ffeee6 45%,#f2e7ef 75%,#ebe3f6 100%);color:var(--ink);padding:5cqw;font:700 3.6cqw/1.35 var(--sans)}
+.slide .falta em{display:block;font:italic 400 2.9cqw/1.3 var(--sans);color:var(--muted);margin-top:2cqw}
+.track .slide .num{display:none}
 .slide .falta small{display:block;font-weight:400;font-size:3.2cqw;margin-top:1.5cqw}
 .slide .tag{position:absolute;bottom:2.5cqw;left:2.5cqw;background:#000000a0;color:#fff;font:400 2.5cqw/1 var(--sans);padding:1.2cqw 2cqw;border-radius:2cqw}
 .light{color:#fff}.dark{color:var(--ink)}
@@ -120,6 +122,7 @@ footer{border-top:1px solid var(--line);padding:24px 6%;font-size:.88rem;color:v
           <li>Lámina 5: foto real de JOY-0370.</li>
           <li>Lámina 6: foto de los tres aros juntos.</li>
         </ul>
+        <p class="source">Cada espacio ya tiene el fondo aprobado (degradado pastel rosa, crema y lila). La pieza real va recortada encima, sin IA sobre la pieza.</p>
         <p class="source">Las láminas 1 y 2 usan imágenes ilustrativas de la carpeta de Drive de la marca; no muestran estas piezas.</p>
       </section>
     </aside>
@@ -156,7 +159,7 @@ function el(tag, attrs = {}, children = []) {
 function slideNode(slide, index) {
   const figure = slide.photo
     ? el('figure', slide.logo ? {class:'logo'} : {}, [el('img', {src:slide.photo, alt:slide.alt, loading:index ? 'lazy' : 'eager'}), ...(slide.tag ? [el('span', {class:'tag', text:slide.tag})] : [])])
-    : el('figure', {class:'falta'}, [el('div', {}, [document.createTextNode(slide.missing), el('small', {text:slide.detail})])]);
+    : el('figure', {class:'falta'}, [el('div', {}, [document.createTextNode(slide.missing), el('small', {text:slide.detail}), el('em', {text:'Aquí va la pieza real recortada sobre este degradado pastel'})])]);
   return el('div', {class:`slide bg-${slide.bg} ${slide.tone}`, role:'group', 'aria-label':`Lámina ${index + 1} de ${slides.length}`}, [
     el('span', {class:'num', text:`${index + 1}/${slides.length}`}),
     el('p', {text:slide.text}),
