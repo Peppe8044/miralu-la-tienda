@@ -161,4 +161,5 @@ dialog{border:0;background:var(--base);color:var(--ink);padding:24px;width:min(6
 .footer-links a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:760px){footer{flex-wrap:wrap}.info-page .facts{grid-template-columns:1fr}.info-page .facts dd{margin-bottom:8px}}
 /* Menú principal con páginas de información, también visible en celular */
-@media(max-width:760px){.bar{height:auto;flex-wrap:wrap;padding:12px 5% 0;row-gap:4px}.bar nav{display:flex;order:3;width:100%;gap:20px;overflow-x:auto;padding:8px 0 10px;font-size:.88rem;scrollbar-width:none}.bar nav::-webkit-scrollbar{display:none}.bar nav a:not(:first-child):not([hidden]){display:inline-block}.bar nav a{white-space:nowrap}}
+@media(max-width:760px){.bar{height:auto;flex-wrap:wrap;padding:12px 5% 0;row-gap:4px}.bar nav{display:flex;order:3;width:100%;flex-wrap:wrap;gap:6px 20px;padding:8px 0 12px;font-size:.88rem;overflow:visible}.bar nav a:not(:first-child):not([hidden]){display:inline-block}.bar nav a{white-space:nowrap}}
+@media(min-width:761px){.bar nav{gap:26px}}
