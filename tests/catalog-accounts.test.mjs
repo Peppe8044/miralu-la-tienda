@@ -121,8 +121,10 @@ test('los pedidos hechos con sesión aparecen en la cuenta y no en la de otra cl
 test('la tienda y el panel muestran las categorías, el material y la cuenta', () => {
   const index = readFileSync(join(root, 'dist/index.html'), 'utf8');
   const admin = readFileSync(join(root, 'dist/admin.html'), 'utf8');
+  const shopCategories = readFileSync(join(root, 'dist/shop.js'), 'utf8').match(/const shopCategories = \[([^\]]*)\]/)[1];
+  assert.ok(index.includes('id="filters"') && index.includes('href="/quienes-somos.html"'));
   for (const category of ['Aros', 'Collares', 'Anillos', 'Pulseras', 'Lentes de sol', 'Otros']) {
-    assert.ok(index.includes(`data-category="${category}"`), category);
+    assert.ok(shopCategories.includes(`'${category}'`), category);
     assert.ok(admin.includes(`<option>${category}</option>`), category);
   }
   assert.ok(admin.includes('name="materialType"') && admin.includes('name="setupCode"') && !admin.includes('variant'));

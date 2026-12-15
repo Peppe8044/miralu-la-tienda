@@ -30,13 +30,14 @@ test('la página no tiene scripts en línea y declara política de seguridad y v
   for (const property of ['og:title', 'og:description', 'og:image', 'og:locale']) assert.match(html, new RegExp(`property="${property}"`));
 });
 
-test('cada categoría que acepta la administración tiene guía de medidas y las de muestra están en el menú', () => {
+test('cada categoría que acepta la administración tiene guía de medidas y las de muestra están en los filtros de Accesorios', () => {
   const tips = read('dist/shop.js').match(/const measuringTips = \{([\s\S]*?)\n\};/)[1];
   const tipCategories = [...tips.matchAll(/^\s*([A-Za-zÁÉÍÓÚáéíóú]+):'/gm)].map(match => match[1]);
   const sampleCategories = [...new Set([...read('dist/catalog.mjs').matchAll(/category:'([^']+)'/g)].map(match => match[1]))];
   for (const category of [...sampleCategories, 'Accesorios']) assert.ok(tipCategories.includes(category), category);
   assert.match(read('dist/shop.js'), /measuringTips\[product\.category\] \|\| defaultMeasuringTip/);
-  for (const category of sampleCategories) assert.match(html, new RegExp(`data-category="${category}"`), category);
+  const filterCategories = read('dist/shop.js').match(/const shopCategories = \[([^\]]*)\]/)[1];
+  for (const category of sampleCategories) assert.ok(filterCategories.includes(`'${category}'`), category);
 });
 
 test('el buscador encuentra plurales, tildes y varias palabras, sin confundir partes de otras palabras', async () => {

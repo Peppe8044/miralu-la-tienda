@@ -160,8 +160,5 @@ dialog{border:0;background:var(--base);color:var(--ink);padding:24px;width:min(6
 .footer-links{display:flex;flex-wrap:wrap;gap:8px 20px}
 .footer-links a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:760px){footer{flex-wrap:wrap}.info-page .facts{grid-template-columns:1fr}.info-page .facts dd{margin-bottom:8px}}
-.info-strip{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 28px;padding:8px 4%;background:var(--accent);color:#fff;font-size:.86rem;font-weight:700;letter-spacing:.01em}
-.info-strip a:hover,.info-strip a[aria-current=page]{text-decoration:underline;text-underline-offset:4px}
-.info-strip a:focus-visible{outline-color:#fff}
-.bar nav.back-link{display:flex}
-@media(max-width:500px){.info-strip{gap:4px 16px;font-size:.8rem;padding:7px 3%}}
+/* Menú principal con páginas de información, también visible en celular */
+@media(max-width:760px){.bar{height:auto;flex-wrap:wrap;padding:12px 5% 0;row-gap:4px}.bar nav{display:flex;order:3;width:100%;gap:20px;overflow-x:auto;padding:8px 0 10px;font-size:.88rem;scrollbar-width:none}.bar nav::-webkit-scrollbar{display:none}.bar nav a:not(:first-child):not([hidden]){display:inline-block}.bar nav a{white-space:nowrap}}
