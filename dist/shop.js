@@ -186,7 +186,7 @@ function showDetail(product) {
           ${specs ? `<dt>${escapeHtml(specs.extraLabel)}</dt><dd>${escapeHtml(specs.extra)}</dd>` : ''}
         </dl>
         <details class="product-help"><summary>Cómo revisar las medidas</summary><p>${measuringTips[product.category] || defaultMeasuringTip}</p></details>
-        <details class="product-help"><summary>Despacho y cambios</summary><p>Las condiciones para pedidos en la web están pendientes. <a href="https://www.instagram.com/miralu.design/">Consulta por Instagram</a>.</p></details>
+        <details class="product-help"><summary>Despacho y cambios</summary><p>Tienes 10 días desde que recibes la pieza para arrepentirte y 6 meses de garantía legal. El costo y el plazo del envío te los confirmamos antes de pagar. <a href="condiciones.html">Ver envíos, cambios y condiciones</a>.</p></details>
         <button type="button" class="primary" data-add="${product.id}" ${product.stock ? '' : 'disabled'}>${product.stock ? 'Agregar al carrito' : 'Agotado'}</button>
       </div>
     </div>`;
