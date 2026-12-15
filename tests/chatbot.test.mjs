@@ -61,7 +61,8 @@ test('explica envíos, pagos, reserva y cuenta según la configuración de la ti
   assert.match(ask('¿Cómo puedo pagar?', {shop: {...shop, ordersEnabled: false}}).text, /se coordina por mensaje/);
   assert.match(ask('¿Cómo funciona el carrito?').text, /Revisar compra/);
   assert.match(ask('olvidé mi contraseña').text, /Todavía no se puede recuperar/);
-  assert.match(ask('¿puedo cambiar un producto?').text, /todavía no están publicadas/);
+  assert.match(ask('¿puedo cambiar un producto?').text, /10 días/);
+  assert.ok(ask('¿puedo cambiar un producto?').links.some(link => link.href.includes('condiciones.html')));
   assert.equal(typeof ask('¿cómo envían?', {shop: null}).text, 'string');
 });
 

@@ -61,7 +61,7 @@ function chatReply(message,{products,shop,contact}) {
   }
   const named = chatNamedProducts(question,products);
   if (/\b(cambios?|cambiar|devolucion(es)?|devolver|garantia|reembolso)\b/.test(question)) {
-    return {text:'Las condiciones de cambios y devoluciones todavía no están publicadas. Antes de comprar, pregúntale a una persona de Miralú.',links:human};
+    return {text:'Tienes 10 días desde que recibes tu pedido para arrepentirte (derecho a retracto) y 6 meses de garantía legal si la pieza tiene una falla. Revisa las condiciones completas o pregúntale a una persona de Miralú.',links:[{label:'Ver condiciones',href:'condiciones.html#retracto'},...human]};
   }
   if (/\b(mi pedido|mi compra|estado|seguimiento)\b|\b(donde|cuando)\b.*\b(pedido|llega|compra)\b/.test(question)) {
     if (!shop) return byMessage;

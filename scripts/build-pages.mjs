@@ -15,5 +15,10 @@ let html = (await readFile('dist/index.html','utf8')).replace(/(src|href)="\/(?!
 html = html.replace('href="./admin"',`href="${apiOrigin}/admin"`);
 html = html.replace('<script defer src="./shop.js">','<script src="./pages-config.js"></script>\n<script defer src="./shop.js">');
 await writeFile(output+'/index.html',html);
+// Páginas de información (Quiénes somos, Preguntas frecuentes, Condiciones): rutas relativas para Pages.
+for (const name of ['quienes-somos.html','preguntas-frecuentes.html','condiciones.html']) {
+  const page = (await readFile('dist/'+name,'utf8')).replace(/(src|href)="\/(?!\/)/g,'$1="./');
+  await writeFile(output+'/'+name,page);
+}
 await writeFile(output+'/pages-config.js',`window.miraluApiOrigin = ${JSON.stringify(apiOrigin)};\n`);
 await writeFile(output+'/.nojekyll','');
