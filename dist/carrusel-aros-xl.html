@@ -43,7 +43,8 @@ h1{font:400 clamp(2rem,4vw,2.9rem)/1.05 var(--serif);margin:0 0 6px;letter-spaci
 .caption b{margin-right:4px}
 .caption .tags{color:#1d4f91}
 /* Lámina */
-.slide{position:relative;aspect-ratio:1;container-type:inline-size;overflow:hidden;display:flex;flex-direction:column;padding:7cqw 7cqw 6cqw;gap:4.5cqw}
+.slide{position:relative;aspect-ratio:1;container-type:inline-size;overflow:hidden}
+.slide .inner{position:absolute;inset:0;display:flex;flex-direction:column;padding:7cqw 7cqw 6cqw;gap:4.5cqw}
 .slide .num{position:absolute;top:3cqw;left:3.5cqw;font:700 2.6cqw/1 var(--sans);letter-spacing:.1em;opacity:.7}
 .slide p{margin:0;font:400 6.4cqw/1.12 var(--serif);letter-spacing:-.02em;text-wrap:balance}
 .slide figure{margin:0;flex:1;min-height:0;border-radius:3cqw;overflow:hidden;position:relative}
@@ -61,9 +62,8 @@ h1{font:400 clamp(2rem,4vw,2.9rem)/1.05 var(--serif);margin:0 0 6px;letter-spaci
 aside h2{font:400 1.6rem/1.1 var(--serif);margin:0 0 12px}
 aside section+section{margin-top:28px}
 .products{list-style:none;margin:0;padding:0}
-.products li{padding:10px 0;border-bottom:1px solid var(--line);font-size:.95rem}
-.products li strong{display:inline-block;min-width:88px}
-.products .price{float:right;font-weight:700}
+.products li{display:grid;grid-template-columns:88px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.products .price{font-weight:700;white-space:nowrap}
 .copy-box{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px;white-space:pre-line;font-size:.93rem}
 .copy-btn{margin-top:10px;border:1px solid #8f1947;background:#8f1947;color:#fff;padding:8px 16px;border-radius:3px;font:700 .9rem var(--sans);cursor:pointer}
 .missing{margin:0;padding-left:18px;font-size:.93rem;color:var(--muted)}
@@ -104,9 +104,9 @@ footer{border-top:1px solid var(--line);padding:24px 6%;font-size:.88rem;color:v
       <section>
         <h2>Piezas del carrusel</h2>
         <ul class="products">
-          <li><strong>JOY-0373</strong>Aros argollas doradas tulipanes colgantes <span class="price">$15.990</span></li>
-          <li><strong>JOY-0354</strong>Aros corazones piedra fucsia grandes y dorados <span class="price">$11.990</span></li>
-          <li><strong>JOY-0370</strong>Aros sol dorado corazones fucsias grandes <span class="price">$8.290</span></li>
+          <li><strong>JOY-0373</strong><span>Aros argollas doradas tulipanes colgantes</span> <span class="price">$15.990</span></li>
+          <li><strong>JOY-0354</strong><span>Aros corazones piedra fucsia grandes y dorados</span> <span class="price">$11.990</span></li>
+          <li><strong>JOY-0370</strong><span>Aros sol dorado corazones fucsias grandes</span> <span class="price">$8.290</span></li>
         </ul>
       </section>
       <section>
@@ -162,8 +162,7 @@ function slideNode(slide, index) {
     : el('figure', {class:'falta'}, [el('div', {}, [document.createTextNode(slide.missing), el('small', {text:slide.detail}), el('em', {text:'Aquí va la pieza real recortada sobre este degradado pastel'})])]);
   return el('div', {class:`slide bg-${slide.bg} ${slide.tone}`, role:'group', 'aria-label':`Lámina ${index + 1} de ${slides.length}`}, [
     el('span', {class:'num', text:`${index + 1}/${slides.length}`}),
-    el('p', {text:slide.text}),
-    figure
+    el('div', {class:'inner'}, [el('p', {text:slide.text}), figure])
   ]);
 }
 const track = document.getElementById('track');
