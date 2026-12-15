@@ -30,6 +30,19 @@ const shopCategories = ['Aros', 'Collares', 'Anillos', 'Pulseras', 'Lentes de so
 const materialOptions = ['Acero', 'Plata', 'Oro', 'Otro'];
 const quantities = Object.create(null);
 let toastTimer;
+// Fichas de muestra de la vitrina: viven solo en la web (no en el inventario de Sites).
+// Precio tomado de una pieza parecida de la planilla «Catálogo Miralú». El pedido se arma por mensaje.
+const showcaseProducts = [
+  {id:'muestra-aros-flor-fucsia', name:'Aros flor fucsia', category:'Aros', price:6990, basePrice:6990, discount:0, stock:3, sample:true, local:true, image:'/vitrina-aros-flor-fucsia-pastel.webp', photos:['/vitrina-aros-flor-fucsia-pastel.webp','/vitrina-aros-flor-fucsia-exhibidor.webp'], description:'Aros colgantes de flor fucsia con centro amarillo y gancho dorado.'},
+  {id:'muestra-aros-flor-nacar', name:'Aros flor nácar', category:'Aros', price:3990, basePrice:3990, discount:0, stock:3, sample:true, local:true, image:'/vitrina-aros-flor-nacar-pastel.webp', photos:['/vitrina-aros-flor-nacar-pastel.webp','/vitrina-aros-flor-nacar-exhibidor.webp'], description:'Aros de flor en tono nácar con borde y centro dorados.'},
+  {id:'muestra-aros-flor-dorada', name:'Aros flor dorada', category:'Aros', price:5000, basePrice:5000, discount:0, stock:3, sample:true, local:true, image:'/vitrina-aros-flor-dorada-pastel.webp', photos:['/vitrina-aros-flor-dorada-pastel.webp','/vitrina-aros-flor-dorada-exhibidor.webp'], description:'Aros de flor dorada con pétalos texturizados.'},
+  {id:'muestra-argollas-doradas', name:'Argollas doradas', category:'Aros', price:8990, basePrice:8990, discount:0, stock:3, sample:true, local:true, image:'/vitrina-argollas-doradas-pastel.webp', photos:['/vitrina-argollas-doradas-pastel.webp','/vitrina-argollas-doradas-exhibidor.webp'], description:'Argollas doradas gruesas de acabado brillante.'},
+  {id:'muestra-anillo-cuentas-rosadas', name:'Anillo de cuentas rosadas', category:'Anillos', price:3490, basePrice:3490, discount:0, stock:3, sample:true, local:true, image:'/vitrina-anillo-cuentas-rosadas-pastel.webp', photos:['/vitrina-anillo-cuentas-rosadas-pastel.webp','/vitrina-anillo-cuentas-rosadas-exhibidor.webp'], description:'Anillo elástico de cuentas rosadas con separadores dorados.'},
+  {id:'muestra-collar-cuentas-verdes-corazon', name:'Collar de cuentas verdes con corazón', category:'Collares', price:7500, basePrice:7500, discount:0, stock:3, sample:true, local:true, image:'/vitrina-collar-cuentas-verdes-corazon-pastel.webp', photos:['/vitrina-collar-cuentas-verdes-corazon-pastel.webp','/vitrina-collar-cuentas-verdes-corazon-exhibidor.webp'], description:'Collar de cuentas verdes con dije de corazón dorado.'},
+  {id:'muestra-collar-cuentas-multicolor-corazon', name:'Collar de cuentas multicolor con corazón', category:'Collares', price:8590, basePrice:8590, discount:0, stock:3, sample:true, local:true, image:'/vitrina-collar-cuentas-multicolor-corazon-pastel.webp', photos:['/vitrina-collar-cuentas-multicolor-corazon-pastel.webp','/vitrina-collar-cuentas-multicolor-corazon-exhibidor.webp'], description:'Collar de cuentas de colores con dije de corazón dorado.'},
+  {id:'muestra-aros-flor-dorada-lisa', name:'Aros flor dorada lisa', category:'Aros', price:3000, basePrice:3000, discount:0, stock:3, sample:true, local:true, image:'/vitrina-aros-flor-dorada-lisa-pastel.webp', photos:['/vitrina-aros-flor-dorada-lisa-pastel.webp','/vitrina-aros-flor-dorada-lisa-exhibidor.webp'], description:'Aros de flor dorada de superficie lisa.'},
+  {id:'muestra-anillo-corazones-calados', name:'Anillo de corazones calados', category:'Anillos', price:3990, basePrice:3990, discount:0, stock:3, sample:true, local:true, image:'/vitrina-anillo-corazones-calados-pastel.webp', photos:['/vitrina-anillo-corazones-calados-pastel.webp','/vitrina-anillo-corazones-calados-exhibidor.webp'], description:'Anillo dorado ancho con corazones calados.'}
+];
 
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -252,7 +265,7 @@ byId('open-bag').addEventListener('click', () => {
 async function refreshCatalog() {
   const response = await fetch(apiUrl('/api/catalog'));
   if (!response.ok) throw new Error('No pudimos cargar el catálogo.');
-  catalog = await response.json();
+  catalog = [...showcaseProducts, ...await response.json()];
   byId('collection-note').textContent = catalog.some(product=>product.sample) ? 'Precios en CLP · Las fichas marcadas como muestra son ilustrativas.' : 'Precios en CLP';
   categories = ['Todo', ...new Set([...shopCategories, ...catalog.map(product => product.category)])];
   const materials = materialOptions.filter(type => catalog.some(product => product.materialType === type));

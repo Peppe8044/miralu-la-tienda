@@ -16,13 +16,22 @@ byId('review-order').addEventListener('click',async event => {
   try {
     const items = Object.entries(quantities).filter(([sku])=>catalog.some(product=>product.id===sku))
       .map(([sku,quantity])=>({sku,quantity}));
-    const quote = await requestApi('/api/checkout',sendJson('POST',{items}));
+    // Las fichas de la vitrina se calculan aquí; el resto lo valida el servidor.
+    const isLocal = sku => catalog.find(product=>product.id===sku)?.local;
+    const remoteItems = items.filter(item=>!isLocal(item.sku));
+    const localLines = items.filter(item=>isLocal(item.sku)).map(item=>{
+      const product = catalog.find(entry=>entry.id===item.sku);
+      if (item.quantity>product.stock) throw Object.assign(new Error(`Solo quedan ${product.stock} unidades de ${product.name}.`),{status:409});
+      return {sku:product.id,name:product.name,quantity:item.quantity,unitPrice:product.price,basePrice:product.basePrice,discount:0,lineTotal:item.quantity*product.price};
+    });
+    const remote = remoteItems.length ? await requestApi('/api/checkout',sendJson('POST',{items:remoteItems})) : {items:[],subtotal:0,savings:0};
+    const quote = {...remote,currency:'CLP',items:[...remote.items,...localLines],subtotal:remote.subtotal+localLines.reduce((sum,line)=>sum+line.lineTotal,0)};
     const updated = quote.items.some(item=>catalog.find(product=>product.id===item.sku)?.price!==item.unitPrice);
     if (updated) await refreshCatalog().catch(()=>{});
     const summary = document.createElement('p');
     summary.className = 'demo';
     const validated = `Productos validados: ${quote.items.reduce((sum,item)=>sum+item.quantity,0)}. Subtotal: ${currency.format(quote.subtotal)}. ${quote.savings ? `Ahorro: ${currency.format(quote.savings)}. ` : ''}`;
-    if (miraluShop?.ordersEnabled) {
+    if (miraluShop?.ordersEnabled && !localLines.length) {
       summary.textContent = validated + 'Completa tus datos para reservar tu pedido.';
       feedback.replaceChildren(summary,orderForm(confirmation=>feedback.replaceChildren(confirmation)));
     } else {

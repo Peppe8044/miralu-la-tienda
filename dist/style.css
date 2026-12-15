@@ -165,15 +165,3 @@ dialog{border:0;background:var(--base);color:var(--ink);padding:24px;width:min(6
 @media(min-width:761px){.bar nav{gap:26px}}
 .info-body .bar{justify-content:flex-start}
 
-.vitrina{border-top:1px solid var(--line);padding:48px max(6%,calc((100% - 1320px)/2)) 58px}
-.vitrina-heading{margin-bottom:22px}
-.vitrina-heading h2{font-size:clamp(2rem,4vw,3.4rem);letter-spacing:-.045em}
-.vitrina-heading p{margin-top:9px;color:var(--muted)}
-.vitrina-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.vitrina-card{margin:0;background:var(--base);border:1px solid var(--line);padding:8px}
-.vitrina-photos{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.vitrina-photos img{display:block;width:100%;height:auto;aspect-ratio:1}
-.vitrina-card figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 4px 5px}
-.vitrina-card figcaption span{flex:none;font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);padding:2px 7px}
-@media(max-width:900px){.vitrina-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.vitrina{padding-top:33px}.vitrina-grid{grid-template-columns:1fr;gap:12px}}
