@@ -72,7 +72,7 @@ function chatReply(message,{products,shop,contact}) {
       const price = option.price===null ? 'por pagar al recibir' : option.price===0 ? 'sin costo' : chatMoney.format(option.price);
       return `• ${option.label}${chatPlain(option.label).includes('por pagar') ? '' : `: ${price}`}`;
     });
-    return options.length ? {text:`Puedes elegir:\n${options.join('\n')}\nLo eliges al confirmar tu pedido.`} : {text:'Las formas de entrega están por confirmar.',links:human};
+    return options.length ? {text:`Puedes elegir:\n${options.join('\n')}\nLo eliges al confirmar tu pedido.`} : {text:'Enviamos por courier a todo Chile continental: $5.500 a la zona centro y sur (de Coquimbo a Los Lagos, con la Región Metropolitana) y $9.500 a zonas extremas (de Arica a Atacama, Aysén y Magallanes).',links:[{label:'Ver envíos',href:'condiciones.html#envios'}]};
   }
   if (/\b(pagos?|pagar|transferencias?|transferir|tarjetas?|debito|credito|cuotas?|webpay|efectivo)\b/.test(question)) {
     return shop?.ordersEnabled
